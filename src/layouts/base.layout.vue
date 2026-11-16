@@ -64,7 +64,7 @@ const tools = computed<ToolCategory[]>(() => [
           <div>
             {{ $t('brand.name', '十三月工具箱') }}
 
-            <c-link target="_blank" rel="noopener" href="https://github.com/bigzhihui/it-tools">
+            <c-link target="_blank" rel="noopener" href="https://github.com/bigzhihui/afeiii-tools">
               v{{ version }}
             </c-link>
 
@@ -74,7 +74,7 @@ const tools = computed<ToolCategory[]>(() => [
                 target="_blank"
                 rel="noopener"
                 type="primary"
-                href="https://github.com/bigzhihui/it-tools"
+                href="https://github.com/bigzhihui/afeiii-tools"
               >
                 {{ commitSha }}
               </c-link>

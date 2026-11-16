@@ -50,7 +50,7 @@ export const useCommandPaletteStore = defineStore('command-palette', () => {
       },
       {
         name: t('commandPalette.commands.githubRepo.name'),
-        href: 'https://github.com/bigzhihui/it-tools',
+        href: 'https://github.com/bigzhihui/afeiii-tools',
         category: t('commandPalette.categories.external'),
         description: t('commandPalette.commands.githubRepo.description'),
         keywords: ['github', 'repo', 'repository', 'source', 'code', '仓库', '源码'],
@@ -59,7 +59,7 @@ export const useCommandPaletteStore = defineStore('command-palette', () => {
       {
         name: t('commandPalette.commands.reportBug.name'),
         description: t('commandPalette.commands.reportBug.description'),
-        href: 'https://github.com/bigzhihui/it-tools/issues/new/choose',
+        href: 'https://github.com/bigzhihui/afeiii-tools/issues/new/choose',
         category: t('commandPalette.categories.actions'),
         keywords: ['report', 'issue', 'bug', 'problem', 'error', '报告', '问题', '反馈'],
         icon: BugIcon,

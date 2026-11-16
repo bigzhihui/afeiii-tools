@@ -4,7 +4,7 @@
 const { t } = useI18n();
 
 const siteUrl = 'https://pdf.afeiii.com';
-const sourceUrl = 'https://github.com/bigzhihui/bentopdf';
+const sourceUrl = 'https://github.com/bigzhihui/afeiii-pdf';
 </script>
 
 <template>

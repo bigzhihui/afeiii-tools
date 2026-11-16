@@ -98,7 +98,7 @@ Vue 3、Vite、TypeScript、UnoCSS、Naive UI，部署于 Cloudflare Pages。
 
 ## 反馈与交流
 
-发现 Bug 或有新工具建议，欢迎提交 [Issue](https://github.com/bigzhihui/it-tools/issues)，
+发现 Bug 或有新工具建议，欢迎提交 [Issue](https://github.com/bigzhihui/afeiii-tools/issues)，
 也可通过 [support@afeiii.com](mailto:support@afeiii.com) 联系。
 
 ## 致谢

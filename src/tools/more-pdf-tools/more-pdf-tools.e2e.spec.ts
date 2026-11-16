@@ -16,7 +16,7 @@ test.describe('Tool - More PDF tools', () => {
   test('links to the PDF site and its source code in new tabs', async ({ page }) => {
     const links = {
       'more-pdf-tools-open': 'https://pdf.afeiii.com',
-      'more-pdf-tools-repo': 'https://github.com/bigzhihui/bentopdf',
+      'more-pdf-tools-repo': 'https://github.com/bigzhihui/afeiii-pdf',
     };
 
     for (const [testId, href] of Object.entries(links)) {

@@ -109,8 +109,8 @@ const showContactModal = ref(false);
             <div class="contact-label">
               {{ $t('footer.githubRepo') }}
             </div>
-            <a href="https://github.com/bigzhihui/it-tools" target="_blank" rel="noopener noreferrer" class="contact-value flex items-center">
-              github.com/bigzhihui/it-tools
+            <a href="https://github.com/bigzhihui/afeiii-tools" target="_blank" rel="noopener noreferrer" class="contact-value flex items-center">
+              github.com/bigzhihui/afeiii-tools
               <NIcon size="14" :component="IconExternalLink" class="ml-1" />
             </a>
           </div>
