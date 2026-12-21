@@ -40,6 +40,8 @@ describe('page-ranges', () => {
     });
 
     it('reports input it cannot read', () => {
+      expect(pages('1 2', 15)).toBe('syntax');
+      expect(pages('１　２', 15)).toBe('syntax');
       expect(pages('abc')).toBe('syntax');
       expect(pages('1-2-3')).toBe('syntax');
       expect(pages('1.5')).toBe('syntax');

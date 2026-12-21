@@ -3,9 +3,11 @@ import { RouterView, useRoute } from 'vue-router';
 import { NGlobalStyle, NMessageProvider, NNotificationProvider, darkTheme } from 'naive-ui';
 import { darkThemeOverrides, lightThemeOverrides } from './themes';
 import { layouts } from './layouts';
+import { usePageHead } from './composable/page-head';
 import { useStyleStore } from './stores/style.store';
 
 const route = useRoute();
+usePageHead();
 const layout = computed(() => route?.meta?.layout ?? layouts.base);
 const styleStore = useStyleStore();
 

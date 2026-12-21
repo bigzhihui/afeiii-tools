@@ -1,87 +1,73 @@
 <script setup lang="ts">
+import { useRouteQuery } from '@vueuse/router';
 import { createToken } from './token-generator.service';
+import GenerationCount from '@/components/GenerationCount.vue';
 import { useCopy } from '@/composable/copy';
-import { useQueryParam } from '@/composable/queryParams';
-import { computedRefreshable } from '@/composable/computedRefreshable';
+import { generationCount } from '@/utils/generation-count';
 
-const length = useQueryParam({ name: 'length', defaultValue: 64 });
-const withUppercase = useQueryParam({ name: 'uppercase', defaultValue: true });
-const withLowercase = useQueryParam({ name: 'lowercase', defaultValue: true });
-const withNumbers = useQueryParam({ name: 'numbers', defaultValue: true });
-const withSymbols = useQueryParam({ name: 'symbols', defaultValue: false });
 const { t } = useI18n();
+const rawLength = useRouteQuery<string>('length', '64');
+const length = computed({
+  get: () => String(rawLength.value),
+  set: (value: string) => { rawLength.value = value; },
+});
+const size = computed(() => generationCount(length.value, 512));
 
-const [token, refreshToken] = computedRefreshable(() =>
-  createToken({
-    length: length.value,
-    withUppercase: withUppercase.value,
-    withLowercase: withLowercase.value,
-    withNumbers: withNumbers.value,
-    withSymbols: withSymbols.value,
-  }),
-);
+function useFlag(key: string, initial: boolean) {
+  const query = useRouteQuery(key, String(initial));
+  return computed({
+    get: () => String(query.value).toLowerCase() === 'true',
+    set: (value: boolean) => { query.value = String(value); },
+  });
+}
 
-const { copy } = useCopy({ source: token, text: computed(() => t('tools.token-generator.copied')) });
+const groups = reactive({
+  uppercase: useFlag('uppercase', true),
+  lowercase: useFlag('lowercase', true),
+  numbers: useFlag('numbers', true),
+  symbols: useFlag('symbols', false),
+});
+const token = ref('');
+function refresh() {
+  token.value = createToken({
+    length: size.value,
+    withUppercase: groups.uppercase,
+    withLowercase: groups.lowercase,
+    withNumbers: groups.numbers,
+    withSymbols: groups.symbols,
+  });
+}
+watch([size, groups], refresh, { immediate: true });
+const { copy } = useCopy({ source: token, text: () => t('common.copied') });
 </script>
 
 <template>
-  <div>
-    <c-card>
-      <n-form label-placement="left" label-width="140">
-        <div flex justify-center>
-          <div>
-            <n-form-item :label="t('tools.token-generator.uppercase')">
-              <n-switch v-model:value="withUppercase" />
-            </n-form-item>
-
-            <n-form-item :label="t('tools.token-generator.lowercase')">
-              <n-switch v-model:value="withLowercase" />
-            </n-form-item>
-          </div>
-
-          <div>
-            <n-form-item :label="t('tools.token-generator.numbers')">
-              <n-switch v-model:value="withNumbers" />
-            </n-form-item>
-
-            <n-form-item :label="t('tools.token-generator.symbols')">
-              <n-switch v-model:value="withSymbols" />
-            </n-form-item>
-          </div>
-        </div>
-      </n-form>
-
-      <n-form-item :label="`${t('tools.token-generator.length')} (${length})`" label-placement="left">
-        <n-slider v-model:value="length" :step="1" :min="1" :max="512" />
-      </n-form-item>
-
-      <c-input-text
-        v-model:value="token"
-        multiline
-        :placeholder="t('tools.token-generator.tokenPlaceholder')"
-        readonly
-        rows="3"
-        autosize
-        class="token-display"
-        data-test-id="token-input"
-      />
-
-      <div mt-5 flex justify-center gap-3>
-        <c-button @click="copy()">
-          {{ t('tools.token-generator.button.copy') }}
-        </c-button>
-        <c-button data-test-id="refresh-button" @click="refreshToken">
-          {{ t('tools.token-generator.button.refresh') }}
-        </c-button>
+  <c-card>
+    <div grid mb-4 gap-3 sm:grid-cols-2>
+      <div v-for="(_, key) in groups" :key="key" flex items-center justify-between gap-2>
+        <span>{{ t(`tools.token-generator.${key}`) }}</span>
+        <n-switch v-model:value="groups[key]" :aria-label="t(`tools.token-generator.${key}`)" />
       </div>
-    </c-card>
-  </div>
+    </div>
+    <GenerationCount v-model:value="length" :max="512" :label="t('tools.token-generator.length')" />
+    <n-slider
+      my-3 :value="size || 1" :step="1" :min="1" :max="512"
+      :aria-label="t('tools.token-generator.length')" @update:value="(n: number) => length = String(n)"
+    />
+    <div v-if="!token" role="status">
+      {{ size ? t('tools.token-generator.empty') : t('tools.token-generator.invalidLength') }}
+    </div>
+    <c-input-text
+      :value="token" multiline readonly raw-text monospace rows="2" autosize placeholder=""
+      :label="t('tools.token-generator.output')" data-test-id="token-input"
+    />
+    <div mt-4 flex justify-center gap-3>
+      <c-button :disabled="!token" :aria-disabled="!token" @click="copy()">
+        {{ t('common.copy') }}
+      </c-button>
+      <c-button data-test-id="refresh-button" :disabled="!token" :aria-disabled="!token" @click="refresh">
+        {{ t('common.refresh') }}
+      </c-button>
+    </div>
+  </c-card>
 </template>
-
-<style scoped lang="less">
-::v-deep(.token-display) {
-  textarea {
-    text-align: center;
-  }
-}
-</style>

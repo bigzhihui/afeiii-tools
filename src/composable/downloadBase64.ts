@@ -1,12 +1,13 @@
-import { extension as getExtensionFromMimeType, extension as getMimeTypeFromExtension } from 'mime-types';
+import { extension as getExtensionFromMimeType, lookup as getMimeTypeFromExtension } from 'mime-types';
 import type { Ref } from 'vue';
 import _ from 'lodash';
+import { isValidBase64, removePotentialDataAndMimePrefix } from '@/utils/base64';
 
 export {
   getMimeTypeFromBase64,
   getMimeTypeFromExtension, getExtensionFromMimeType,
   useDownloadFileFromBase64, useDownloadFileFromBase64Refs,
-  previewImageFromBase64,
+  parseBase64File,
 };
 
 const commonMimeTypesSignatures = {
@@ -18,7 +19,7 @@ const commonMimeTypesSignatures = {
 };
 
 function getMimeTypeFromBase64({ base64String }: { base64String: string }) {
-  const [,mimeTypeFromBase64] = base64String.match(/data:(.*?);base64/i) ?? [];
+  const [,mimeTypeFromBase64] = base64String.match(/^data:([^,;]+)(?:;[^,]*)?;base64,/i) ?? [];
 
   if (mimeTypeFromBase64) {
     return { mimeType: mimeTypeFromBase64 };
@@ -33,6 +34,23 @@ function getMimeTypeFromBase64({ base64String }: { base64String: string }) {
   return { mimeType: undefined };
 }
 
+function parseBase64File(input: string) {
+  const source = input.trim();
+  const data = removePotentialDataAndMimePrefix(source).replace(/[ \t\r\n]/g, '');
+  if (!data || !isValidBase64(source)) {
+    return undefined;
+  }
+
+  const detected = getMimeTypeFromBase64({ base64String: source }).mimeType
+    ?? getMimeTypeFromBase64({ base64String: data }).mimeType;
+  const mime = detected?.toLowerCase() === 'image/jpg' ? 'image/jpeg' : detected?.toLowerCase();
+  const type = mime && /^[\w.+-]+\/[\w.+-]+$/.test(mime) ? mime : 'application/octet-stream';
+  return {
+    url: `data:${type};base64,${data}`,
+    extension: getExtensionFromMimeType(type) || '',
+  };
+}
+
 function getFileExtensionFromMimeType({
   mimeType,
   defaultExtension = 'txt',
@@ -41,7 +59,7 @@ function getFileExtensionFromMimeType({
   defaultExtension?: string
 }) {
   if (mimeType) {
-    return getExtensionFromMimeType(mimeType) ?? defaultExtension;
+    return getExtensionFromMimeType(mimeType) || defaultExtension;
   }
 
   return defaultExtension;
@@ -56,15 +74,15 @@ function downloadFromBase64({ sourceValue, filename, extension, fileMimeType }:
   const defaultExtension = extension ?? 'txt';
   const { mimeType } = getMimeTypeFromBase64({ base64String: sourceValue });
   let base64String = sourceValue;
-  if (!mimeType) {
-    const targetMimeType = fileMimeType ?? getMimeTypeFromExtension(defaultExtension);
+  if (!/^data:/i.test(sourceValue)) {
+    const targetMimeType = mimeType ?? fileMimeType ?? (getMimeTypeFromExtension(defaultExtension) || 'application/octet-stream');
     base64String = `data:${targetMimeType};base64,${sourceValue}`;
   }
 
   const cleanExtension = extension ?? getFileExtensionFromMimeType(
     { mimeType, defaultExtension });
   let cleanFileName = filename ?? `file.${cleanExtension}`;
-  if (extension && !cleanFileName.endsWith(`.${extension}`)) {
+  if (extension && !cleanFileName.toLowerCase().endsWith(`.${extension.toLowerCase()}`)) {
     cleanFileName = `${cleanFileName}.${cleanExtension}`;
   }
 
@@ -92,27 +110,4 @@ function useDownloadFileFromBase64Refs(
       downloadFromBase64({ sourceValue: source.value, filename: filename?.value, extension: extension?.value });
     },
   };
-}
-
-function previewImageFromBase64(base64String: string): HTMLImageElement {
-  if (base64String === '') {
-    throw new Error('Base64 string is empty');
-  }
-
-  const img = document.createElement('img');
-  img.src = base64String;
-
-  const container = document.createElement('div');
-  container.appendChild(img);
-
-  const previewContainer = document.getElementById('previewContainer');
-  if (previewContainer) {
-    previewContainer.innerHTML = '';
-    previewContainer.appendChild(container);
-  }
-  else {
-    throw new Error('Preview container element not found');
-  }
-
-  return img;
 }

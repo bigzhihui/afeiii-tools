@@ -1,26 +1,19 @@
 <script setup lang="ts">
 import { extractPages, resultPages } from './pdf-extract-pages.service';
 import type { ExtractMode } from './pdf-extract-pages.service';
+import PdfExample from '@/components/PdfExample.vue';
+import { usePdfInput } from '@/composable/pdf-input';
 import { useValidation } from '@/composable/validation';
 import { formatBytes } from '@/utils/convert';
 import { parsePageRanges } from '@/utils/page-ranges';
-import { downloadPdf, inspectPdf } from '@/utils/pdf';
+import { downloadPdf } from '@/utils/pdf';
 
 const { t } = useI18n();
 
-interface LoadedPdf {
-  name: string
-  size: number
-  bytes: ArrayBuffer
-  pageCount: number
-}
-
-const file = ref<LoadedPdf | null>(null);
-const fileError = ref<'encrypted' | 'invalid' | null>(null);
+const { file, fileError, failed, opening, open, clear } = usePdfInput();
 const mode = ref<ExtractMode>('keep');
 const pagesInput = ref('');
 const working = ref(false);
-const failed = ref(false);
 
 const modes = computed(() => [
   { label: t('tools.pdf-extract-pages.keep'), value: 'keep' },
@@ -56,30 +49,15 @@ const validation = useValidation({
 const outputPages = computed(() => outcome.value?.problem ? [] : outcome.value?.pages ?? []);
 const canRun = computed(() => outputPages.value.length > 0 && !working.value);
 
-async function loadFile(selected: File) {
-  failed.value = false;
-
-  const bytes = await selected.arrayBuffer();
-  const result = await inspectPdf(bytes);
-
-  if (!result.ok) {
-    file.value = null;
-    fileError.value = result.reason;
-    return;
-  }
-
-  fileError.value = null;
-  file.value = { name: selected.name, size: selected.size, bytes, pageCount: result.pageCount };
-}
-
-function clear() {
-  file.value = null;
-  fileError.value = null;
-  failed.value = false;
+function loadFile(selected: File, sample = false) {
+  mode.value = 'keep';
+  pagesInput.value = sample ? '4, 2-3, 2' : '';
+  return open(selected);
 }
 
 async function run() {
-  if (!file.value) {
+  const current = file.value;
+  if (!current || !canRun.value) {
     return;
   }
 
@@ -87,12 +65,16 @@ async function run() {
   failed.value = false;
 
   try {
-    const output = await extractPages(file.value.bytes, outputPages.value);
+    const output = await extractPages(current.bytes, outputPages.value);
     const suffix = mode.value === 'keep' ? 'extracted' : 'edited';
-    downloadPdf(output, `${file.value.name.replace(/\.pdf$/i, '')}-${suffix}.pdf`);
+    if (current === file.value) {
+      downloadPdf(output, `${current.name.replace(/\.pdf$/i, '')}-${suffix}.pdf`);
+    }
   }
   catch {
-    failed.value = true;
+    if (current === file.value) {
+      failed.value = true;
+    }
   }
   finally {
     working.value = false;
@@ -101,7 +83,7 @@ async function run() {
 </script>
 
 <template>
-  <div>
+  <div min-w-0 w-full>
     <c-card>
       <c-file-upload
         accept="application/pdf,.pdf"
@@ -109,6 +91,10 @@ async function run() {
         @file-upload="loadFile"
       />
 
+      <PdfExample v-if="!file && !opening" kind="pages" @sample="loadFile($event[0], true)" />
+      <div v-if="opening" role="status">
+        {{ t('tools.pdf-merge.loading') }}
+      </div>
       <p class="privacy">
         {{ t('tools.pdf-extract-pages.privacy') }}
       </p>
@@ -124,31 +110,35 @@ async function run() {
           <span class="file-name">{{ file.name }}</span>
           <span class="file-meta" data-test-id="pdf-extract-pages-count">{{ t('tools.pdf-extract-pages.pages', file.pageCount) }} · {{ formatBytes(file.size, 1) }}</span>
         </div>
-        <c-button size="small" variant="text" @click="clear">
+        <c-button size="small" variant="text" data-test-id="clear" @click="clear">
           {{ t('tools.pdf-extract-pages.clear') }}
         </c-button>
       </div>
 
-      <c-buttons-select v-model:value="mode" :options="modes" :label="t('tools.pdf-extract-pages.mode')" label-position="top" mt-4 />
+      <fieldset :disabled="working" m-0 min-w-0 border-0 p-0>
+        <c-buttons-select v-model:value="mode" :options="modes" :label="t('tools.pdf-extract-pages.mode')" label-position="top" mt-4 />
 
-      <c-input-text
-        v-model:value="pagesInput"
-        :label="t('tools.pdf-extract-pages.pagesLabel')"
-        :placeholder="t('tools.pdf-extract-pages.pagesPlaceholder')"
-        :validation="validation"
-        test-id="pdf-extract-pages-input"
-        raw-text
-        mt-4
-      />
+        <c-input-text
+          v-model:value="pagesInput"
+          :label="t('tools.pdf-extract-pages.pagesLabel')"
+          :placeholder="t('tools.pdf-extract-pages.pagesPlaceholder')"
+          :validation="validation"
+          test-id="pdf-extract-pages-input"
+          raw-text
+          mt-4
+        />
 
-      <p class="hint">
-        {{ t('tools.pdf-extract-pages.pagesHint') }}
-      </p>
+        <p class="hint">
+          {{ t('tools.pdf-extract-pages.pagesHint') }}
+        </p>
 
-      <p v-if="outputPages.length > 0" class="summary" data-test-id="pdf-extract-pages-summary">
-        {{ t('tools.pdf-extract-pages.summary', outputPages.length) }}
-      </p>
-
+        <p v-if="outputPages.length > 0" class="summary" data-test-id="pdf-extract-pages-summary">
+          {{ t('tools.pdf-extract-pages.summary', outputPages.length) }}
+        </p>
+        <p v-if="outputPages.length" data-test-id="page-order" break-words>
+          {{ t('tools.pdf-extract-pages.order') }} {{ outputPages.slice(0, 12).join(', ') }}{{ outputPages.length > 12 ? '…' : '' }}
+        </p>
+      </fieldset>
       <c-button
         mt-3
         w-full
@@ -169,6 +159,10 @@ async function run() {
 </template>
 
 <style lang="less" scoped>
+fieldset :deep(.flex.gap-2) {
+  flex-wrap: wrap;
+}
+
 .privacy {
   margin: 12px 0 0;
   font-size: 13px;

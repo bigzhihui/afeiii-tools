@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import cronstrue from 'cronstrue/i18n';
-import { isValidCron } from 'cron-validator';
+import { isCronValid, normalizeCron, shortcuts } from './cron';
+import { withDefaultOnError } from '@/utils/defaults';
 import { useStyleStore } from '@/stores/style.store';
 
 const { t, locale } = useI18n();
-
-function isCronValid(v: string) {
-  return isValidCron(v, { allowBlankDay: true, alias: true, seconds: true });
-}
 
 const styleStore = useStyleStore();
 
@@ -23,74 +20,74 @@ const helpers = computed(() => [
   {
     symbol: '*',
     meaning: t('tools.crontab-generator.meanings.anyValue'),
-    example: '* * * *',
+    example: '* * * * *',
     equivalent: t('tools.crontab-generator.meanings.everyMinute'),
   },
   {
     symbol: '-',
     meaning: t('tools.crontab-generator.meanings.rangeValues'),
-    example: '1-10 * * *',
+    example: '1-10 * * * *',
     equivalent: t('tools.crontab-generator.meanings.minutes1Through10'),
   },
   {
     symbol: ',',
     meaning: t('tools.crontab-generator.meanings.listValues'),
-    example: '1,10 * * *',
+    example: '1,10 * * * *',
     equivalent: t('tools.crontab-generator.meanings.minutes1And10'),
   },
   {
     symbol: '/',
     meaning: t('tools.crontab-generator.meanings.stepValues'),
-    example: '*/10 * * *',
+    example: '*/10 * * * *',
     equivalent: t('tools.crontab-generator.meanings.every10Minutes'),
   },
   {
     symbol: '@yearly',
     meaning: t('tools.crontab-generator.meanings.yearly'),
     example: '@yearly',
-    equivalent: '0 0 1 1 *',
+    equivalent: shortcuts['@yearly'],
   },
   {
     symbol: '@annually',
     meaning: t('tools.crontab-generator.meanings.sameAsYearly'),
     example: '@annually',
-    equivalent: '0 0 1 1 *',
+    equivalent: shortcuts['@annually'],
   },
   {
     symbol: '@monthly',
     meaning: t('tools.crontab-generator.meanings.monthly'),
     example: '@monthly',
-    equivalent: '0 0 1 * *',
+    equivalent: shortcuts['@monthly'],
   },
   {
     symbol: '@weekly',
     meaning: t('tools.crontab-generator.meanings.weekly'),
     example: '@weekly',
-    equivalent: '0 0 * * 0',
+    equivalent: cronstrueConfig.dayOfWeekStartIndexZero ? shortcuts['@weekly'] : '0 0 * * 1',
   },
   {
     symbol: '@daily',
     meaning: t('tools.crontab-generator.meanings.daily'),
     example: '@daily',
-    equivalent: '0 0 * * *',
+    equivalent: shortcuts['@daily'],
   },
   {
     symbol: '@midnight',
     meaning: t('tools.crontab-generator.meanings.sameAsDaily'),
     example: '@midnight',
-    equivalent: '0 0 * * *',
+    equivalent: shortcuts['@midnight'],
   },
   {
     symbol: '@hourly',
     meaning: t('tools.crontab-generator.meanings.hourly'),
     example: '@hourly',
-    equivalent: '0 * * * *',
+    equivalent: shortcuts['@hourly'],
   },
   {
     symbol: '@reboot',
     meaning: t('tools.crontab-generator.meanings.reboot'),
-    example: '',
-    equivalent: '',
+    example: '@reboot',
+    equivalent: t('tools.crontab-generator.meanings.reboot'),
   },
 ]);
 
@@ -102,18 +99,24 @@ const tableHeaders = computed(() => [
 ]);
 
 const cronString = computed(() => {
-  if (isCronValid(cron.value)) {
-    return cronstrue.toString(cron.value, {
-      ...cronstrueConfig,
-      locale: locale.value === 'zh' ? 'zh_CN' : 'en',
-    });
+  if (!isCronValid(cron.value)) {
+    return '';
   }
-  return ' ';
+  const expression = normalizeCron(cron.value);
+  if (expression === '@reboot') {
+    return t('tools.crontab-generator.meanings.reboot');
+  }
+  return withDefaultOnError(() => cronstrue.toString(expression, {
+    ...cronstrueConfig,
+    dayOfWeekStartIndexZero: cron.value.trim().startsWith('@') || cronstrueConfig.dayOfWeekStartIndexZero,
+    locale: locale.value === 'zh' ? 'zh_CN' : 'en',
+  }), '');
 });
 
+const cronWatch = [cronString];
 const cronValidationRules = computed(() => [
   {
-    validator: (value: string) => isCronValid(value),
+    validator: () => Boolean(cronString.value),
     message: t('tools.crontab-generator.invalid'),
   },
 ]);
@@ -127,6 +130,7 @@ const cronValidationRules = computed(() => [
         size="large"
         placeholder="* * * * *"
         :validation-rules="cronValidationRules"
+        :validation-watch="cronWatch"
         mb-3
       />
     </div>
@@ -140,13 +144,13 @@ const cronValidationRules = computed(() => [
     <div flex justify-center>
       <n-form :show-feedback="false" label-width="190" label-placement="left">
         <n-form-item :label="t('tools.crontab-generator.verbose')">
-          <n-switch v-model:value="cronstrueConfig.verbose" />
+          <n-switch v-model:value="cronstrueConfig.verbose" :aria-label="t('tools.crontab-generator.verbose')" />
         </n-form-item>
         <n-form-item :label="t('tools.crontab-generator.use24Hour')">
-          <n-switch v-model:value="cronstrueConfig.use24HourTimeFormat" />
+          <n-switch v-model:value="cronstrueConfig.use24HourTimeFormat" :aria-label="t('tools.crontab-generator.use24Hour')" />
         </n-form-item>
         <n-form-item :label="t('tools.crontab-generator.daysStartAtZero')">
-          <n-switch v-model:value="cronstrueConfig.dayOfWeekStartIndexZero" />
+          <n-switch v-model:value="cronstrueConfig.dayOfWeekStartIndexZero" :aria-label="t('tools.crontab-generator.daysStartAtZero')" />
         </n-form-item>
       </n-form>
     </div>
@@ -158,18 +162,18 @@ const cronValidationRules = computed(() => [
 | | ┌──────── 小时 (0 - 23)
 | | | ┌────── 日期 (1 - 31)
 | | | | ┌──── 月份 (1 - 12) 或 jan,feb,mar,apr ...
-| | | | | ┌── 星期 (0 - 6，周日=0) 或 sun,mon ...
+| | | | | ┌── 星期 {{ cronstrueConfig.dayOfWeekStartIndexZero ? '(0–7，周日=0 或 7)' : '(1–7，周日=1)' }} 或 sun,mon ...
 | | | | | |
-* * * * * * 命令</pre>
+* * * * * *</pre>
     <pre v-else>
 ┌──────────── [optional] seconds (0 - 59)
 | ┌────────── minute (0 - 59)
 | | ┌──────── hour (0 - 23)
 | | | ┌────── day of month (1 - 31)
 | | | | ┌──── month (1 - 12) OR jan,feb,mar,apr ...
-| | | | | ┌── day of week (0 - 6, sunday=0) OR sun,mon ...
+| | | | | ┌── day of week {{ cronstrueConfig.dayOfWeekStartIndexZero ? '(0–7, Sunday=0 or 7)' : '(1–7, Sunday=1)' }} OR sun,mon ...
 | | | | | |
-* * * * * * command</pre>
+* * * * * *</pre>
 
     <div v-if="styleStore.isSmallScreen">
       <c-card v-for="{ symbol, meaning, example, equivalent } in helpers" :key="symbol" mb-3 important:border-none>

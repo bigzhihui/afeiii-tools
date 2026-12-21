@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, Trash } from '@vicons/tabler';
 import { mergePdfs } from './pdf-merge.service';
+import PdfExample from '@/components/PdfExample.vue';
 import { downloadPdf, inspectPdf } from '@/utils/pdf';
 
 const { t } = useI18n();
 
 interface Entry {
   id: number
+  reading: boolean
   name: string
   size: number
   bytes: ArrayBuffer
@@ -18,26 +20,50 @@ const entries = ref<Entry[]>([]);
 const merging = ref(false);
 const mergeFailed = ref(false);
 let nextId = 0;
+let revision = 0;
 
-const validEntries = computed(() => entries.value.filter(entry => entry.error === null));
+const validEntries = computed(() => entries.value.filter(entry => !entry.reading && entry.error === null));
 const totalPages = computed(() => validEntries.value.reduce((sum, entry) => sum + entry.pageCount, 0));
-const canMerge = computed(() => validEntries.value.length >= 2 && !merging.value);
+const reading = computed(() => entries.value.some(entry => entry.reading));
+const incomplete = computed(() => validEntries.value.length !== entries.value.length);
+const canMerge = computed(() => !incomplete.value && validEntries.value.length >= 2 && !merging.value);
 
 async function addFiles(files: File[]) {
   mergeFailed.value = false;
+  revision++;
+  // Reserve positions immediately, even if a later selection finishes reading first.
+  const batch = files.map(file => reactive<Entry>({
+    id: nextId++,
+    name: file.name,
+    size: file.size,
+    reading: true,
+    bytes: new ArrayBuffer(0),
+    pageCount: 0,
+    error: null,
+  }));
+  entries.value.push(...batch);
 
-  for (const file of files) {
-    const bytes = await file.arrayBuffer();
-    const result = await inspectPdf(bytes);
-
-    entries.value.push({
-      id: nextId++,
-      name: file.name,
-      size: file.size,
-      bytes,
-      pageCount: result.ok ? result.pageCount : 0,
-      error: result.ok ? null : result.reason,
-    });
+  for (const [i, entry] of batch.entries()) {
+    if (!entries.value.includes(entry)) {
+      continue;
+    }
+    try {
+      const bytes = await files[i].arrayBuffer();
+      const result = await inspectPdf(bytes);
+      if (result.ok) {
+        entry.bytes = bytes;
+        entry.pageCount = result.pageCount;
+      }
+      else {
+        entry.error = result.reason;
+      }
+    }
+    catch {
+      entry.error = 'invalid';
+    }
+    finally {
+      entry.reading = false;
+    }
   }
 }
 
@@ -48,30 +74,41 @@ function move(index: number, offset: -1 | 1) {
     return;
   }
 
+  revision++;
   const reordered = [...entries.value];
   [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
   entries.value = reordered;
 }
 
 function remove(index: number) {
+  revision++;
   entries.value = entries.value.filter((_, i) => i !== index);
 }
 
 function clear() {
+  revision++;
   entries.value = [];
   mergeFailed.value = false;
 }
 
+onBeforeUnmount(clear);
+
 async function merge() {
+  if (!canMerge.value) {
+    return;
+  }
+  const version = revision;
   merging.value = true;
   mergeFailed.value = false;
 
   try {
     const merged = await mergePdfs(validEntries.value.map(entry => entry.bytes));
-    downloadPdf(merged, 'merged.pdf');
+    if (revision === version) {
+      downloadPdf(merged, 'merged.pdf');
+    }
   }
   catch {
-    mergeFailed.value = true;
+    mergeFailed.value = revision === version;
   }
   finally {
     merging.value = false;
@@ -92,7 +129,7 @@ function formatSize(bytes: number) {
 </script>
 
 <template>
-  <div>
+  <div min-w-0 w-full>
     <c-card>
       <c-file-upload
         multiple
@@ -101,6 +138,7 @@ function formatSize(bytes: number) {
         @files-upload="addFiles"
       />
 
+      <PdfExample v-if="entries.length === 0" kind="merge" @sample="addFiles" />
       <p class="privacy">
         {{ t('tools.pdf-merge.privacy') }}
       </p>
@@ -109,7 +147,7 @@ function formatSize(bytes: number) {
     <c-card v-if="entries.length > 0" mt-3>
       <div mb-2 flex items-center justify-between>
         <span data-test-id="pdf-merge-total">{{ t('tools.pdf-merge.totalPages', totalPages) }}</span>
-        <c-button size="small" variant="text" @click="clear">
+        <c-button size="small" variant="text" data-test-id="clear" @click="clear">
           {{ t('tools.pdf-merge.clear') }}
         </c-button>
       </div>
@@ -117,8 +155,9 @@ function formatSize(bytes: number) {
       <ol class="file-list">
         <li v-for="(entry, index) in entries" :key="entry.id" data-test-id="pdf-merge-item">
           <div class="file-info">
-            <span class="file-name">{{ entry.name }}</span>
-            <span v-if="entry.error" class="file-error">{{ t(`tools.pdf-merge.${entry.error}`) }}</span>
+            <span class="file-name" :title="entry.name">{{ entry.name }}</span>
+            <span v-if="entry.reading" role="status">{{ t('tools.pdf-merge.loading') }}</span>
+            <span v-else-if="entry.error" class="file-error">{{ t(`tools.pdf-merge.${entry.error}`) }}</span>
             <span v-else class="file-meta">{{ t('tools.pdf-merge.pages', entry.pageCount) }} · {{ formatSize(entry.size) }}</span>
           </div>
 
@@ -164,6 +203,9 @@ function formatSize(bytes: number) {
         </li>
       </ol>
 
+      <div v-if="!reading && incomplete" role="status" mt-3>
+        {{ t('tools.pdf-merge.incomplete') }}
+      </div>
       <c-button
         mt-3
         w-full
@@ -176,7 +218,7 @@ function formatSize(bytes: number) {
         {{ merging ? t('tools.pdf-merge.merging') : t('tools.pdf-merge.merge') }}
       </c-button>
 
-      <p v-if="validEntries.length < 2" class="hint">
+      <p v-if="!incomplete && validEntries.length < 2" class="hint">
         {{ t('tools.pdf-merge.needTwo') }}
       </p>
 
@@ -216,6 +258,7 @@ function formatSize(bytes: number) {
 }
 
 .file-info {
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -223,8 +266,7 @@ function formatSize(bytes: number) {
 
 .file-name {
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .file-meta {

@@ -1,160 +1,136 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n';
-import {
-  EAPMethods,
-  EAPPhase2Methods,
-  useWifiQRCode,
-} from './useQRCode';
+import { type EAPMethod, EAPMethods, type EAPPhase2Method, EAPPhase2Methods, type WifiEncryption, useWifiQRCode } from './useQRCode';
 import { useDownloadFileFromBase64 } from '@/composable/downloadBase64';
 
 const { t } = useI18n();
-
-const foreground = ref('#000000ff');
-const background = ref('#ffffffff');
-
-const ssid = ref();
-const password = ref();
-const eapMethod = ref();
-const isHiddenSSID = ref(false);
-const eapAnonymous = ref(false);
-const eapIdentity = ref();
-const eapPhase2Method = ref();
-
-const { qrcode, encryption } = useWifiQRCode({
-  ssid,
-  password,
-  eapMethod,
-  isHiddenSSID,
-  eapAnonymous,
-  eapIdentity,
-  eapPhase2Method,
-  color: {
-    background,
-    foreground,
-  },
-  options: { width: 1024 },
+const form = reactive({
+  ssid: '',
+  password: '',
+  encryption: 'WPA' as WifiEncryption,
+  isHiddenSSID: false,
+  eapMethod: 'PEAP' as EAPMethod,
+  eapPhase2Method: 'MSCHAPV2' as EAPPhase2Method,
+  eapIdentity: '',
+  eapAnonymous: false,
 });
-
-const { download } = useDownloadFileFromBase64({ source: qrcode, filename: 'qr-code.png' });
-
-const encryptionOptions = computed(() => [
-  {
-    label: t('tools.wifi-qr-code-generator.noPassword'),
-    value: 'nopass',
-  },
-  {
-    label: 'WPA/WPA2',
-    value: 'WPA',
-  },
-  {
-    label: 'WEP',
-    value: 'WEP',
-  },
-  {
-    label: 'WPA2-EAP',
-    value: 'WPA2-EAP',
-  },
-]);
+const showPassword = ref(false);
+const color = reactive({ foreground: '#000000ff', background: '#ffffffff' });
+const { qrcode, failed, sameColor } = useWifiQRCode(form, color);
+const { download } = useDownloadFileFromBase64({ source: qrcode, filename: 'wifi.png' });
+const notice = computed(() => {
+  if (!form.ssid.trim()) {
+    return 'needSsid';
+  }
+  if (form.encryption !== 'nopass' && !form.password) {
+    return 'needPassword';
+  }
+  if (form.encryption === 'WPA2-EAP' && !form.eapAnonymous && !form.eapIdentity.trim()) {
+    return 'needIdentity';
+  }
+  if (sameColor.value) {
+    return 'sameColor';
+  }
+  return failed.value ? 'failed' : 'loading';
+});
 </script>
 
 <template>
   <c-card>
-    <div grid grid-cols-1 gap-12>
-      <div>
-        <c-select
-          v-model:value="encryption"
-          mb-4
-          :label="$t('tools.wifi-qr-code-generator.encryptionMethod')"
-          default-value="WPA"
-          label-position="left"
-          label-width="130px"
-          label-align="right"
-          :options="encryptionOptions"
-        />
-        <div class="mb-6 flex flex-row items-center gap-2">
-          <c-input-text
-            v-model:value="ssid"
-            label-position="left"
-            label-width="130px"
-            label-align="right"
-            :label="$t('tools.wifi-qr-code-generator.ssid')"
-            rows="1"
-            autosize
-            :placeholder="$t('tools.wifi-qr-code-generator.ssidPlaceholder')"
-            mb-6
-          />
-          <n-checkbox v-model:checked="isHiddenSSID">
-            {{ $t('tools.wifi-qr-code-generator.hiddenSsid') }}
-          </n-checkbox>
+    <div flex flex-col gap-3>
+      <label>
+        {{ t('tools.wifi-qrcode-generator.encryptionMethod') }}
+        <select v-model="form.encryption" data-test-id="encryption" @change="showPassword = false">
+          <option value="nopass">{{ t('tools.wifi-qrcode-generator.noPassword') }}</option>
+          <option value="WPA">WPA/WPA2</option>
+          <option value="WEP">WEP</option>
+          <option value="WPA2-EAP">WPA2-EAP</option>
+        </select>
+      </label>
+      <c-input-text
+        v-model:value="form.ssid" test-id="ssid" raw-text clearable
+        :label="t('tools.wifi-qrcode-generator.ssid')" :placeholder="t('tools.wifi-qrcode-generator.ssidPlaceholder')"
+      />
+      <n-checkbox v-model:checked="form.isHiddenSSID" data-test-id="hidden">
+        {{ t('tools.wifi-qrcode-generator.hiddenSsid') }}
+      </n-checkbox>
+      <template v-if="form.encryption !== 'nopass'">
+        <label>
+          {{ t('tools.wifi-qrcode-generator.password') }}
+          <input
+            v-model="form.password" data-test-id="password" :type="showPassword ? 'text' : 'password'"
+            autocomplete="off" autocapitalize="off" :spellcheck="false"
+          >
+        </label>
+        <n-checkbox v-model:checked="showPassword">
+          {{ t('tools.wifi-qrcode-generator.showPassword') }}
+        </n-checkbox>
+      </template>
+      <template v-if="form.encryption === 'WPA2-EAP'">
+        <div grid gap-3 sm:grid-cols-2>
+          <label>
+            {{ t('tools.wifi-qrcode-generator.eapMethod') }}
+            <select v-model="form.eapMethod">
+              <option v-for="method in EAPMethods" :key="method" :value="method">{{ method }}</option>
+            </select>
+          </label>
+          <label>
+            {{ t('tools.wifi-qrcode-generator.eapPhase2Method') }}
+            <select v-model="form.eapPhase2Method">
+              <option v-for="method in EAPPhase2Methods" :key="method" :value="method">
+                {{ method === 'None' ? t('tools.wifi-qrcode-generator.none') : method }}
+              </option>
+            </select>
+          </label>
         </div>
+        <n-checkbox v-model:checked="form.eapAnonymous" data-test-id="anonymous">
+          {{ t('tools.wifi-qrcode-generator.anonymous') }}
+        </n-checkbox>
         <c-input-text
-          v-if="encryption !== 'nopass'"
-          v-model:value="password"
-          label-position="left"
-          label-width="130px"
-          label-align="right"
-          :label="$t('tools.wifi-qr-code-generator.password')"
-          rows="1"
-          autosize
-          type="password"
-          :placeholder="$t('tools.wifi-qr-code-generator.passwordPlaceholder')"
-          mb-6
+          v-if="!form.eapAnonymous" v-model:value="form.eapIdentity" test-id="identity" raw-text
+          :label="t('tools.wifi-qrcode-generator.identity')" :placeholder="t('tools.wifi-qrcode-generator.identityPlaceholder')"
         />
-        <c-select
-          v-if="encryption === 'WPA2-EAP'"
-          v-model:value="eapMethod"
-          :label="$t('tools.wifi-qr-code-generator.eapMethod')"
-          label-position="left"
-          label-width="130px"
-          label-align="right"
-          :options="EAPMethods.map((method) => ({ label: method, value: method }))"
-          searchable
-          mb-4
-        />
-        <div v-if="encryption === 'WPA2-EAP'" class="mb-6 flex flex-row items-center gap-2">
-          <c-input-text
-            v-model:value="eapIdentity"
-            label-position="left"
-            label-width="130px"
-            label-align="right"
-            :label="$t('tools.wifi-qr-code-generator.identity')"
-            rows="1"
-            autosize
-            :placeholder="$t('tools.wifi-qr-code-generator.identityPlaceholder')"
-            mb-6
-          />
-          <n-checkbox v-model:checked="eapAnonymous">
-            {{ $t('tools.wifi-qr-code-generator.anonymous') }}
-          </n-checkbox>
+      </template>
+      <div grid grid-cols-2 gap-3>
+        <div>
+          {{ t('tools.wifi-qrcode-generator.foregroundColor') }}
+          <n-color-picker v-model:value="color.foreground" :modes="['hex']" :aria-label="t('tools.wifi-qrcode-generator.foregroundColor')" />
         </div>
-        <c-select
-          v-if="encryption === 'WPA2-EAP'"
-          v-model:value="eapPhase2Method"
-          :label="$t('tools.wifi-qr-code-generator.eapPhase2Method')"
-          label-position="left"
-          label-width="130px"
-          label-align="right"
-          :options="EAPPhase2Methods.map((method) => ({ label: method, value: method }))"
-          searchable
-          mb-4
-        />
-        <n-form label-width="130" label-placement="left">
-          <n-form-item :label="$t('tools.wifi-qr-code-generator.foregroundColor')">
-            <n-color-picker v-model:value="foreground" :modes="['hex']" />
-          </n-form-item>
-          <n-form-item :label="$t('tools.wifi-qr-code-generator.backgroundColor')">
-            <n-color-picker v-model:value="background" :modes="['hex']" />
-          </n-form-item>
-        </n-form>
+        <div>
+          {{ t('tools.wifi-qrcode-generator.backgroundColor') }}
+          <n-color-picker v-model:value="color.background" :modes="['hex']" :aria-label="t('tools.wifi-qrcode-generator.backgroundColor')" />
+        </div>
       </div>
-      <div v-if="qrcode">
-        <div flex flex-col items-center gap-3>
-          <img alt="wifi-qrcode" :src="qrcode" width="200">
-          <c-button @click="download">
-            {{ $t('tools.wifi-qr-code-generator.downloadQrCode') }}
-          </c-button>
+      <div flex flex-col items-center gap-3>
+        <img v-if="qrcode" :alt="t('tools.wifi-qrcode-generator.preview')" :src="qrcode" width="200">
+        <div v-else role="status">
+          {{ t(`tools.wifi-qrcode-generator.${notice}`) }}
         </div>
+        <div>{{ t('tools.wifi-qrcode-generator.privacy') }}</div>
+        <c-button data-test-id="download" :disabled="!qrcode" :aria-disabled="!qrcode" @click="download()">
+          {{ t('tools.wifi-qrcode-generator.downloadQrCode') }}
+        </c-button>
       </div>
     </div>
   </c-card>
 </template>
+
+<style scoped>
+input, select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  margin-top: 4px;
+  padding: 0 8px;
+  border: 1px solid #8886;
+  border-radius: 4px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+option {
+  color: CanvasText;
+  background: Canvas;
+}
+</style>

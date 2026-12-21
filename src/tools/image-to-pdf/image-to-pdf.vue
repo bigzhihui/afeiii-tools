@@ -2,6 +2,7 @@
 import { ArrowDown, ArrowUp, Trash } from '@vicons/tabler';
 import { detectFormat, imagesToPdf } from './image-to-pdf.service';
 import type { EmbeddableImage, PageSize } from './image-to-pdf.service';
+import PdfExample from '@/components/PdfExample.vue';
 import { formatBytes } from '@/utils/convert';
 import { downloadPdf } from '@/utils/pdf';
 
@@ -9,6 +10,7 @@ const { t } = useI18n();
 
 interface Entry {
   id: number
+  reading: boolean
   name: string
   size: number
   preview: string
@@ -21,6 +23,7 @@ const marginMm = ref(0);
 const working = ref(false);
 const failed = ref(false);
 let nextId = 0;
+let revision = 0;
 
 const pageSizes = computed(() => [
   { label: t('tools.image-to-pdf.sizeImage'), value: 'image' },
@@ -34,15 +37,16 @@ const margins = computed(() => [
 ]);
 
 const validEntries = computed(() => entries.value.filter(entry => entry.image !== null));
-const canConvert = computed(() => validEntries.value.length > 0 && !working.value);
+const reading = computed(() => entries.value.some(entry => entry.reading));
+const incomplete = computed(() => validEntries.value.length !== entries.value.length);
+const canConvert = computed(() => !incomplete.value && validEntries.value.length > 0 && !working.value);
 
 // JPEG and PNG are kept as they are. Other formats the browser can open, such
 // as WebP, GIF and BMP, are redrawn as PNG, which keeps every pixel.
 async function readImage(file: File): Promise<EmbeddableImage | null> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const format = detectFormat(bytes);
-
   try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const format = detectFormat(bytes);
     // Decoding also proves the file is an image the browser can read.
     const bitmap = await createImageBitmap(file);
 
@@ -54,8 +58,16 @@ async function readImage(file: File): Promise<EmbeddableImage | null> {
     const canvas = document.createElement('canvas');
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
-    canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
-    bitmap.close();
+    try {
+      const context = canvas.getContext('2d');
+      if (!context) {
+        return null;
+      }
+      context.drawImage(bitmap, 0, 0);
+    }
+    finally {
+      bitmap.close();
+    }
 
     const png = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
     return png ? { bytes: new Uint8Array(await png.arrayBuffer()), format: 'png' } : null;
@@ -67,15 +79,34 @@ async function readImage(file: File): Promise<EmbeddableImage | null> {
 
 async function addFiles(files: File[]) {
   failed.value = false;
+  revision++;
+  // Reserve positions immediately, even if a later selection finishes reading first.
+  const batch = files.map(file => reactive<Entry>({
+    id: nextId++,
+    name: file.name,
+    size: file.size,
+    reading: true,
+    preview: '',
+    image: null,
+  }));
+  entries.value.push(...batch);
 
-  for (const file of files) {
-    entries.value.push({
-      id: nextId++,
-      name: file.name,
-      size: file.size,
-      preview: URL.createObjectURL(file),
-      image: await readImage(file),
-    });
+  for (const [i, entry] of batch.entries()) {
+    if (!entries.value.includes(entry)) {
+      continue;
+    }
+    try {
+      entry.image = await readImage(files[i]);
+      if (entry.image && entries.value.includes(entry)) {
+        entry.preview = URL.createObjectURL(files[i]);
+      }
+    }
+    catch {
+      entry.image = null;
+    }
+    finally {
+      entry.reading = false;
+    }
   }
 }
 
@@ -86,35 +117,49 @@ function move(index: number, offset: -1 | 1) {
     return;
   }
 
+  revision++;
   const reordered = [...entries.value];
   [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
   entries.value = reordered;
 }
 
 function remove(index: number) {
-  URL.revokeObjectURL(entries.value[index].preview);
+  revision++;
+  if (entries.value[index].preview) {
+    URL.revokeObjectURL(entries.value[index].preview);
+  }
   entries.value = entries.value.filter((_, i) => i !== index);
 }
 
 function clear() {
-  entries.value.forEach(entry => URL.revokeObjectURL(entry.preview));
+  revision++;
+  entries.value.filter(entry => entry.preview).forEach(entry => URL.revokeObjectURL(entry.preview));
   entries.value = [];
   failed.value = false;
 }
 
+watch([pageSize, marginMm], () => {
+  revision++;
+});
 onBeforeUnmount(clear);
 
 async function convert() {
+  if (!canConvert.value) {
+    return;
+  }
+  const version = revision;
   working.value = true;
   failed.value = false;
 
   try {
     const images = validEntries.value.map(entry => entry.image as EmbeddableImage);
     const pdf = await imagesToPdf(images, { pageSize: pageSize.value, marginMm: pageSize.value === 'a4' ? marginMm.value : 0 });
-    downloadPdf(pdf, `${validEntries.value[0].name.replace(/\.[^.]+$/, '')}.pdf`);
+    if (revision === version) {
+      downloadPdf(pdf, `${validEntries.value[0].name.replace(/\.[^.]+$/, '')}.pdf`);
+    }
   }
   catch {
-    failed.value = true;
+    failed.value = revision === version;
   }
   finally {
     working.value = false;
@@ -123,7 +168,7 @@ async function convert() {
 </script>
 
 <template>
-  <div>
+  <div min-w-0 w-full>
     <c-card>
       <c-file-upload
         multiple
@@ -132,6 +177,7 @@ async function convert() {
         @files-upload="addFiles"
       />
 
+      <PdfExample v-if="entries.length === 0" kind="images" @sample="addFiles" />
       <p class="privacy">
         {{ t('tools.image-to-pdf.privacy') }}
       </p>
@@ -140,7 +186,7 @@ async function convert() {
     <c-card v-if="entries.length > 0" mt-3>
       <div mb-2 flex items-center justify-between>
         <span data-test-id="image-to-pdf-count">{{ t('tools.image-to-pdf.count', validEntries.length) }}</span>
-        <c-button size="small" variant="text" @click="clear">
+        <c-button size="small" variant="text" data-test-id="clear" @click="clear">
           {{ t('tools.image-to-pdf.clear') }}
         </c-button>
       </div>
@@ -151,8 +197,9 @@ async function convert() {
           <span v-else class="thumbnail" />
 
           <div class="file-info">
-            <span class="file-name">{{ entry.name }}</span>
-            <span v-if="!entry.image" class="file-error">{{ t('tools.image-to-pdf.unreadable') }}</span>
+            <span class="file-name" :title="entry.name">{{ entry.name }}</span>
+            <span v-if="entry.reading" role="status">{{ t('tools.pdf-merge.loading') }}</span>
+            <span v-else-if="!entry.image" class="file-error">{{ t('tools.image-to-pdf.unreadable') }}</span>
             <span v-else class="file-meta">{{ formatBytes(entry.size, 1) }}</span>
           </div>
 
@@ -208,6 +255,9 @@ async function convert() {
         </p>
       </template>
 
+      <div v-if="!reading && incomplete" role="status" mt-3>
+        {{ t('tools.image-to-pdf.incomplete') }}
+      </div>
       <c-button
         mt-4
         w-full
@@ -241,6 +291,10 @@ async function convert() {
   opacity: 0.65;
 }
 
+:deep(.flex.gap-2) {
+  flex-wrap: wrap;
+}
+
 .file-list {
   margin: 0;
   padding: 0;
@@ -269,6 +323,7 @@ async function convert() {
 }
 
 .file-info {
+  overflow-wrap: anywhere;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -277,8 +332,7 @@ async function convert() {
 
 .file-name {
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .file-meta {

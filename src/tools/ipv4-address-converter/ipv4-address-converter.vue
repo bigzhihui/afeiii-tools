@@ -1,43 +1,11 @@
 <script setup lang="ts">
-import { convertBase } from '../integer-base-converter/integer-base-converter.model';
-import { ipv4ToInt, ipv4ToIpv6, isValidIpv4 } from './ipv4-address-converter.service';
-import { useValidation } from '@/composable/validation';
+import { formatIpv4 } from './ipv4-address-converter.service';
+import { useStyleStore } from '@/stores/style.store';
 
-const { t } = useI18n();
-
+const styleStore = useStyleStore();
 const rawIpAddress = useStorage('ipv4-converter:ip', '192.168.1.1');
-
-const convertedSections = computed(() => {
-  const ipInDecimal = ipv4ToInt({ ip: rawIpAddress.value });
-
-  return [
-    {
-      label: t('tools.ipv4-address-converter.sections.decimal'),
-      value: String(ipInDecimal),
-    },
-    {
-      label: t('tools.ipv4-address-converter.sections.hexadecimal'),
-      value: convertBase({ fromBase: 10, toBase: 16, value: String(ipInDecimal) }).toUpperCase(),
-    },
-    {
-      label: t('tools.ipv4-address-converter.sections.binary'),
-      value: convertBase({ fromBase: 10, toBase: 2, value: String(ipInDecimal) }),
-    },
-    {
-      label: t('tools.ipv4-address-converter.sections.ipv6'),
-      value: ipv4ToIpv6({ ip: rawIpAddress.value }),
-    },
-    {
-      label: t('tools.ipv4-address-converter.sections.ipv6Short'),
-      value: ipv4ToIpv6({ ip: rawIpAddress.value, prefix: '::ffff:' }),
-    },
-  ];
-});
-
-const { attrs: validationAttrs } = useValidation<string>({
-  source: rawIpAddress,
-  rules: computed(() => [{ message: t('tools.ipv4-address-converter.invalidAddress'), validator: (ip: string) => isValidIpv4({ ip }) }]),
-});
+const result = computed(() => formatIpv4(rawIpAddress.value));
+const sections = ['decimal', 'hexadecimal', 'binary', 'ipv6', 'ipv6Short'] as const;
 </script>
 
 <template>
@@ -46,20 +14,32 @@ const { attrs: validationAttrs } = useValidation<string>({
       v-model:value="rawIpAddress"
       :label="$t('tools.ipv4-address-converter.inputLabel')"
       :placeholder="$t('tools.ipv4-address-converter.inputPlaceholder')"
+      test-id="ip-address"
+      raw-text
+      clearable
     />
+    <n-alert v-if="rawIpAddress.trim() && !result" type="error" mt-3>
+      {{ $t('tools.ipv4-address-converter.invalidAddress') }}
+    </n-alert>
 
     <n-divider />
 
     <input-copyable
-      v-for="{ label, value } of convertedSections"
-      :key="label"
-      :label="label"
-      label-position="left"
-      label-width="180px"
-      label-align="right"
-      mb-2
-      :value="validationAttrs.validationStatus === 'error' ? '' : value"
+      v-for="key in sections"
+      :key="key"
+      :label="$t(`tools.ipv4-address-converter.sections.${key}`)"
+      :label-position="styleStore.isSmallScreen ? 'top' : 'left'"
+      :label-width="styleStore.isSmallScreen ? 'auto' : '160px'"
+      :label-align="styleStore.isSmallScreen ? 'left' : 'right'"
+      :multiline="styleStore.isSmallScreen && (key === 'binary' || key === 'ipv6')"
+      rows="2"
+      :test-id="key"
+      :value="result?.[key] ?? ''"
+      :copy-disabled="!result"
       :placeholder="$t('tools.ipv4-address-converter.resultPlaceholder')"
+      readonly
+      raw-text
+      mb-2
     />
   </div>
 </template>

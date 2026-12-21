@@ -19,20 +19,17 @@ const { userAgentInfo, sections } = toRefs(props);
             <span text-lg>{{ heading }}</span>
           </div>
 
-          <div mt-5 flex gap-2>
-            <span v-for="{ label, getValue } in content" :key="label">
-              <c-tooltip v-if="getValue(userAgentInfo)" :tooltip="label">
-                <n-tag type="success" size="large" round :bordered="false">
-                  {{ getValue(userAgentInfo) }}
-                </n-tag>
-              </c-tooltip>
-            </span>
-          </div>
-          <div flex flex-col>
-            <span v-for="{ label, getValue, undefinedFallback } in content" :key="label">
-              <span v-if="getValue(userAgentInfo) === undefined" op-70>{{ undefinedFallback }}</span>
-            </span>
-          </div>
+          <dl mb-0>
+            <div v-for="{ label, getValue } in content" :key="label" mt-2 flex justify-between gap-3>
+              <dt shrink-0>
+                {{ label }}
+              </dt>
+              <dd m-0 min-w-0 text-right>
+                <span-copyable v-if="getValue(userAgentInfo)" :value="getValue(userAgentInfo)" />
+                <span v-else op-70>{{ $t('tools.user-agent-parser.missing') }}</span>
+              </dd>
+            </div>
+          </dl>
         </c-card>
       </n-gi>
     </n-grid>

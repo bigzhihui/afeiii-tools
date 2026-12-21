@@ -1,27 +1,20 @@
 <script setup lang="ts">
 import { rotatePages } from './pdf-rotate.service';
 import type { Rotation } from './pdf-rotate.service';
+import PdfExample from '@/components/PdfExample.vue';
+import { usePdfInput } from '@/composable/pdf-input';
 import { useValidation } from '@/composable/validation';
 import { formatBytes } from '@/utils/convert';
 import { parsePageRanges } from '@/utils/page-ranges';
-import { downloadPdf, inspectPdf } from '@/utils/pdf';
+import { downloadPdf } from '@/utils/pdf';
 
 const { t } = useI18n();
 
-interface LoadedPdf {
-  name: string
-  size: number
-  bytes: ArrayBuffer
-  pageCount: number
-}
-
-const file = ref<LoadedPdf | null>(null);
-const fileError = ref<'encrypted' | 'invalid' | null>(null);
+const { file, fileError, failed, opening, open, clear } = usePdfInput();
 const rotation = ref<Rotation>(90);
 const scope = ref<'all' | 'some'>('all');
 const pagesInput = ref('');
 const working = ref(false);
-const failed = ref(false);
 
 const rotations = computed(() => [
   { label: t('tools.pdf-rotate.clockwise'), value: 90 },
@@ -65,30 +58,16 @@ const validation = useValidation({
 
 const canRun = computed(() => (selection.value?.count ?? 0) > 0 && !working.value);
 
-async function loadFile(selected: File) {
-  failed.value = false;
-
-  const bytes = await selected.arrayBuffer();
-  const result = await inspectPdf(bytes);
-
-  if (!result.ok) {
-    file.value = null;
-    fileError.value = result.reason;
-    return;
-  }
-
-  fileError.value = null;
-  file.value = { name: selected.name, size: selected.size, bytes, pageCount: result.pageCount };
-}
-
-function clear() {
-  file.value = null;
-  fileError.value = null;
-  failed.value = false;
+function loadFile(selected: File, sample = false) {
+  scope.value = sample ? 'some' : 'all';
+  rotation.value = 90;
+  pagesInput.value = sample ? '2, 4' : '';
+  return open(selected);
 }
 
 async function run() {
-  if (!file.value || !selection.value) {
+  const current = file.value;
+  if (!current || !canRun.value || !selection.value) {
     return;
   }
 
@@ -96,11 +75,15 @@ async function run() {
   failed.value = false;
 
   try {
-    const output = await rotatePages(file.value.bytes, rotation.value, selection.value.pages);
-    downloadPdf(output, `${file.value.name.replace(/\.pdf$/i, '')}-rotated.pdf`);
+    const output = await rotatePages(current.bytes, rotation.value, selection.value.pages);
+    if (current === file.value) {
+      downloadPdf(output, `${current.name.replace(/\.pdf$/i, '')}-rotated.pdf`);
+    }
   }
   catch {
-    failed.value = true;
+    if (current === file.value) {
+      failed.value = true;
+    }
   }
   finally {
     working.value = false;
@@ -109,7 +92,7 @@ async function run() {
 </script>
 
 <template>
-  <div>
+  <div min-w-0 w-full>
     <c-card>
       <c-file-upload
         accept="application/pdf,.pdf"
@@ -117,6 +100,10 @@ async function run() {
         @file-upload="loadFile"
       />
 
+      <PdfExample v-if="!file && !opening" kind="rotate" @sample="loadFile($event[0], true)" />
+      <div v-if="opening" role="status">
+        {{ t('tools.pdf-merge.loading') }}
+      </div>
       <p class="privacy">
         {{ t('tools.pdf-rotate.privacy') }}
       </p>
@@ -132,35 +119,36 @@ async function run() {
           <span class="file-name">{{ file.name }}</span>
           <span class="file-meta" data-test-id="pdf-rotate-count">{{ t('tools.pdf-rotate.pages', file.pageCount) }} · {{ formatBytes(file.size, 1) }}</span>
         </div>
-        <c-button size="small" variant="text" @click="clear">
+        <c-button size="small" variant="text" data-test-id="clear" @click="clear">
           {{ t('tools.pdf-rotate.clear') }}
         </c-button>
       </div>
 
-      <c-buttons-select v-model:value="rotation" :options="rotations" :label="t('tools.pdf-rotate.direction')" label-position="top" mt-4 />
+      <fieldset :disabled="working" m-0 min-w-0 border-0 p-0>
+        <c-buttons-select v-model:value="rotation" :options="rotations" :label="t('tools.pdf-rotate.direction')" label-position="top" mt-4 />
 
-      <c-buttons-select v-model:value="scope" :options="scopes" :label="t('tools.pdf-rotate.scope')" label-position="top" mt-4 />
+        <c-buttons-select v-model:value="scope" :options="scopes" :label="t('tools.pdf-rotate.scope')" label-position="top" mt-4 />
 
-      <template v-if="scope === 'some'">
-        <c-input-text
-          v-model:value="pagesInput"
-          :label="t('tools.pdf-rotate.pagesLabel')"
-          :placeholder="t('tools.pdf-rotate.pagesPlaceholder')"
-          :validation="validation"
-          test-id="pdf-rotate-input"
-          raw-text
-          mt-4
-        />
+        <template v-if="scope === 'some'">
+          <c-input-text
+            v-model:value="pagesInput"
+            :label="t('tools.pdf-rotate.pagesLabel')"
+            :placeholder="t('tools.pdf-rotate.pagesPlaceholder')"
+            :validation="validation"
+            test-id="pdf-rotate-input"
+            raw-text
+            mt-4
+          />
 
-        <p class="hint">
-          {{ t('tools.pdf-rotate.pagesHint') }}
+          <p class="hint">
+            {{ t('tools.pdf-rotate.pagesHint') }}
+          </p>
+        </template>
+
+        <p v-if="canRun || working" class="summary" data-test-id="pdf-rotate-summary">
+          {{ t('tools.pdf-rotate.summary', selection?.count ?? 0) }}
         </p>
-      </template>
-
-      <p v-if="canRun || working" class="summary" data-test-id="pdf-rotate-summary">
-        {{ t('tools.pdf-rotate.summary', selection?.count ?? 0) }}
-      </p>
-
+      </fieldset>
       <c-button
         mt-3
         w-full
@@ -181,6 +169,10 @@ async function run() {
 </template>
 
 <style lang="less" scoped>
+fieldset :deep(.flex.gap-2) {
+  flex-wrap: wrap;
+}
+
 .privacy {
   margin: 12px 0 0;
   font-size: 13px;

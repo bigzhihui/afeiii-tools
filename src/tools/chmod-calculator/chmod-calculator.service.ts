@@ -1,30 +1,27 @@
-import _ from 'lodash';
 import type { GroupPermissions, Permissions } from './chmod-calculator.types';
 
-export { computeChmodOctalRepresentation, computeChmodSymbolicRepresentation };
-
-function computeChmodOctalRepresentation({ permissions }: { permissions: Permissions }): string {
-  const permissionValue = { read: 4, write: 2, execute: 1 };
-
-  const getGroupPermissionValue = (permission: GroupPermissions) =>
-    _.reduce(permission, (acc, isPermSet, key) => acc + (isPermSet ? _.get(permissionValue, key, 0) : 0), 0);
-
-  return [
-    getGroupPermissionValue(permissions.owner),
-    getGroupPermissionValue(permissions.group),
-    getGroupPermissionValue(permissions.public),
-  ].join('');
+function decodeDigit(value: string): GroupPermissions {
+  const digit = Number(value);
+  return { read: Boolean(digit & 4), write: Boolean(digit & 2), execute: Boolean(digit & 1) };
 }
 
-function computeChmodSymbolicRepresentation({ permissions }: { permissions: Permissions }): string {
-  const permissionValue = { read: 'r', write: 'w', execute: 'x' };
+export function parseChmod(value: string): Permissions | undefined {
+  const match = /^0?([0-7]{3})$/.exec(value.trim());
+  if (!match) {
+    return undefined;
+  }
+  const [owner, group, other] = match[1];
+  return { owner: decodeDigit(owner), group: decodeDigit(group), public: decodeDigit(other) };
+}
 
-  const getGroupPermissionValue = (permission: GroupPermissions) =>
-    _.reduce(permission, (acc, isPermSet, key) => acc + (isPermSet ? _.get(permissionValue, key, '') : '-'), '');
+export function computeChmodOctalRepresentation({ permissions }: { permissions: Permissions }): string {
+  return [permissions.owner, permissions.group, permissions.public]
+    .map(({ read, write, execute }) => Number(read) * 4 + Number(write) * 2 + Number(execute))
+    .join('');
+}
 
-  return [
-    getGroupPermissionValue(permissions.owner),
-    getGroupPermissionValue(permissions.group),
-    getGroupPermissionValue(permissions.public),
-  ].join('');
+export function computeChmodSymbolicRepresentation({ permissions }: { permissions: Permissions }): string {
+  return [permissions.owner, permissions.group, permissions.public]
+    .map(({ read, write, execute }) => (read ? 'r' : '-') + (write ? 'w' : '-') + (execute ? 'x' : '-'))
+    .join('');
 }

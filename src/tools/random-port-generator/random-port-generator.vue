@@ -1,36 +1,44 @@
 <script setup lang="ts">
 import { generatePort } from './random-port-generator.model';
-import { computedRefreshable } from '@/composable/computedRefreshable';
 import { useCopy } from '@/composable/copy';
+import { generationCount } from '@/utils/generation-count';
 
 const { t } = useI18n();
+const min = ref('1024');
+const max = ref('65535');
+const port = ref('');
 
-const [port, refreshPort] = computedRefreshable(() => String(generatePort()));
+function refresh() {
+  const value = generatePort(generationCount(min.value, 65535), generationCount(max.value, 65535));
+  port.value = value === null ? '' : String(value);
+}
+watch([min, max], refresh, { immediate: true });
 
-const { copy } = useCopy({ source: port, text: computed(() => t('tools.random-port-generator.copied')) });
+const { copy } = useCopy({ source: port, text: () => t('common.copied') });
 </script>
 
 <template>
   <c-card>
-    <div class="port">
+    <div grid grid-cols-2 gap-3>
+      <c-input-text v-model:value="min" :label="t('tools.random-port-generator.min')" placeholder="1024" raw-text />
+      <c-input-text v-model:value="max" :label="t('tools.random-port-generator.max')" placeholder="65535" raw-text />
+    </div>
+    <div v-if="port" my-5 text-center text-3xl data-test-id="port">
       {{ port }}
     </div>
+    <p v-else role="status">
+      {{ t('tools.random-port-generator.invalid') }}
+    </p>
     <div flex justify-center gap-3>
-      <c-button @click="copy()">
-        {{ $t('common.copy') }}
+      <c-button data-test-id="copy" :disabled="!port" :aria-disabled="!port" @click="copy()">
+        {{ t('common.copy') }}
       </c-button>
-      <c-button @click="refreshPort">
-        {{ $t('common.refresh') }}
+      <c-button data-test-id="refresh" :disabled="!port || min === max" :aria-disabled="!port || min === max" @click="refresh">
+        {{ t('common.refresh') }}
       </c-button>
     </div>
+    <p mb-0>
+      {{ t('tools.random-port-generator.notice') }}
+    </p>
   </c-card>
 </template>
-
-<style lang="less" scoped>
-.port {
-  text-align: center;
-  font-size: 26px;
-  font-weight: 400;
-  margin: 10px 0 25px;
-}
-</style>

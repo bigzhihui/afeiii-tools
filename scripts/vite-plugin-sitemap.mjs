@@ -33,14 +33,13 @@ function collectToolPaths() {
 }
 
 function buildSitemap({ siteUrl, routes }) {
-  const lastmod = new Date().toISOString().slice(0, 10);
+  // Omit lastmod until we have a reliable content change date for each route.
   const origin = siteUrl.replace(/\/$/, '');
 
   const entries = routes
     .map(({ path, priority, changefreq }) => [
       '  <url>',
       `    <loc>${origin}${path}</loc>`,
-      `    <lastmod>${lastmod}</lastmod>`,
       `    <changefreq>${changefreq}</changefreq>`,
       `    <priority>${priority}</priority>`,
       '  </url>',

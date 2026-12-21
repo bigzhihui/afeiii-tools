@@ -6,15 +6,13 @@ import {
   formatRFC7231,
   fromUnixTime,
   getTime,
-  getUnixTime,
-  isDate,
   isValid,
   parseISO,
-  parseJSON,
 } from 'date-fns';
 import type { DateFormat, ToDateMapper } from './date-time-converter.types';
 import {
   dateToExcelFormat,
+  dateToObjectId,
   excelFormatToDate,
   isExcelFormat,
   isISO8601DateTimeString,
@@ -28,8 +26,10 @@ import {
 } from './date-time-converter.models';
 import { withDefaultOnError } from '@/utils/defaults';
 import { useValidation } from '@/composable/validation';
+import { useStyleStore } from '@/stores/style.store';
 
 const inputDate = ref('');
+const styleStore = useStyleStore();
 
 const toDate: ToDateMapper = date => new Date(date);
 
@@ -54,8 +54,8 @@ const formats: DateFormat[] = [
   },
   {
     name: 'RFC 3339',
-    fromDate: formatRFC3339,
-    toDate,
+    fromDate: date => formatRFC3339(date, { fractionDigits: date.getMilliseconds() ? 3 : 0 }),
+    toDate: parseISO,
     formatMatcher: date => isRFC3339DateString(date),
   },
   {
@@ -66,14 +66,14 @@ const formats: DateFormat[] = [
   },
   {
     name: 'Unix timestamp',
-    fromDate: date => String(getUnixTime(date)),
+    fromDate: date => String(Math.floor(date.getTime() / 1000)),
     toDate: sec => fromUnixTime(+sec),
     formatMatcher: date => isUnixTimestamp(date),
   },
   {
     name: 'Timestamp',
     fromDate: date => String(getTime(date)),
-    toDate: ms => parseJSON(+ms),
+    toDate: ms => new Date(Number(ms)),
     formatMatcher: date => isTimestamp(date),
   },
   {
@@ -84,7 +84,7 @@ const formats: DateFormat[] = [
   },
   {
     name: 'Mongo ObjectID',
-    fromDate: date => `${Math.floor(date.getTime() / 1000).toString(16)}0000000000000000`,
+    fromDate: dateToObjectId,
     toDate: objectId => new Date(Number.parseInt(objectId.substring(0, 8), 16) * 1000),
     formatMatcher: date => isMongoObjectId(date),
   },
@@ -96,10 +96,11 @@ const formats: DateFormat[] = [
   },
 ];
 
-const formatIndex = ref(6);
-const now = useNow();
+// Keep an explicit choice across edits, even for ambiguous values such as 45292.
+const selectedFormat = ref(-1);
+const now = useNow({ interval: 1000 });
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const formatLabels: Record<string, string> = {
   'JS locale date string': 'tools.date-converter.formats.jsLocale',
@@ -116,45 +117,41 @@ const formatLabels: Record<string, string> = {
 
 const getFormatLabel = (name: string) => formatLabels[name] ? t(formatLabels[name]) : name;
 
-const normalizedDate = computed(() => {
-  if (!inputDate.value) {
-    return now.value;
-  }
+const formatOptions = computed(() => [
+  { label: t('tools.date-converter.auto'), value: -1 },
+  ...formats.map(({ name }, i) => ({ label: getFormatLabel(name), value: i })),
+]);
 
-  const { toDate } = formats[formatIndex.value];
-
-  try {
-    return toDate(inputDate.value);
+const currentFormat = computed(() => {
+  if (selectedFormat.value !== -1) {
+    return formats[selectedFormat.value];
   }
-  catch (_ignored) {
-    return undefined;
+  const input = inputDate.value.trim();
+  if (!input) {
+    return formats.find(format => format.name === 'Timestamp');
   }
+  return formats.find(format => format.formatMatcher(input));
 });
 
-function onDateInputChanged(value: string) {
-  const matchingIndex = formats.findIndex(({ formatMatcher }) => formatMatcher(value));
-  if (matchingIndex !== -1) {
-    formatIndex.value = matchingIndex;
+const normalizedDate = computed(() => {
+  const input = inputDate.value.trim();
+  if (!input) {
+    return now.value;
   }
-}
+  const format = currentFormat.value;
+  if (!format || (format.name !== 'JS locale date string' && !format.formatMatcher(input))) {
+    return undefined;
+  }
+  return withDefaultOnError(() => format.toDate(input), undefined);
+});
 
 const validation = useValidation<string>({
   source: inputDate,
-  watch: [formatIndex],
-  rules: computed(() => [
-    {
-      message: t('tools.date-converter.invalidForFormat'),
-      validator: (value: string) =>
-        withDefaultOnError(() => {
-          if (value === '') {
-            return true;
-          }
-
-          const maybeDate = formats[formatIndex.value].toDate(value);
-          return isDate(maybeDate) && isValid(maybeDate);
-        }, false),
-    },
-  ]),
+  watch: [selectedFormat, locale],
+  rules: computed(() => [{
+    message: t('tools.date-converter.invalidForFormat'),
+    validator: () => isValid(normalizedDate.value),
+  }]),
 });
 
 function formatDateUsingFormatter(formatter: (date: Date) => string, date?: Date) {
@@ -168,23 +165,28 @@ function formatDateUsingFormatter(formatter: (date: Date) => string, date?: Date
 
 <template>
   <div>
-    <div flex gap-2>
+    <div class="date-entry">
       <c-input-text
         v-model:value="inputDate"
+        :label="t('tools.date-converter.inputLabel')"
         autofocus
         :placeholder="t('tools.date-converter.inputPlaceholder')"
         clearable
         test-id="date-time-converter-input"
         :validation="validation"
-        @update:value="onDateInputChanged"
       />
 
       <c-select
-        v-model:value="formatIndex"
-        style="flex: 0 0 200px"
-        :options="formats.map(({ name }, i) => ({ label: getFormatLabel(name), value: i }))"
+        :key="locale"
+        v-model:value="selectedFormat"
+        :label="selectedFormat === -1 ? t('tools.date-converter.auto') : t('tools.date-converter.manual')"
+        :options="formatOptions"
         data-test-id="date-time-converter-format-select"
-      />
+      >
+        <template #displayed-value>
+          {{ currentFormat ? getFormatLabel(currentFormat.name) : '—' }}
+        </template>
+      </c-select>
     </div>
 
     <n-divider />
@@ -193,14 +195,26 @@ function formatDateUsingFormatter(formatter: (date: Date) => string, date?: Date
       v-for="{ name, fromDate } in formats"
       :key="name"
       :label="getFormatLabel(name)"
-      label-width="170px"
-      label-position="left"
-      label-align="right"
+      :label-width="styleStore.isSmallScreen ? 'auto' : '170px'"
+      :label-position="styleStore.isSmallScreen ? 'top' : 'left'"
+      :label-align="styleStore.isSmallScreen ? 'left' : 'right'"
       :value="formatDateUsingFormatter(fromDate, normalizedDate)"
-      :placeholder="t('tools.date-converter.invalidDate')"
+      :placeholder="validation.isValid && name === 'Mongo ObjectID' ? t('tools.date-converter.outOfRange') : t('tools.date-converter.invalidDate')"
       :test-id="name"
       readonly
       mt-2
     />
   </div>
 </template>
+
+<style scoped>
+.date-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px;
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .date-entry { grid-template-columns: minmax(0, 1fr); }
+}
+</style>

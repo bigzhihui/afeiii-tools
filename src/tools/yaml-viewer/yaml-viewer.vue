@@ -1,74 +1,66 @@
 <script setup lang="ts">
-import yaml from 'yaml';
 import { useStorage } from '@vueuse/core';
 import { formatYaml } from './yaml-models';
 import { withDefaultOnError } from '@/utils/defaults';
 import { useValidation } from '@/composable/validation';
-import TextareaCopyable from '@/components/TextareaCopyable.vue';
 
 const { t } = useI18n();
-
-const inputElement = ref<HTMLElement>();
 
 const rawYaml = useStorage('yaml-prettify:raw-yaml', '');
 const indentSize = useStorage('yaml-prettify:indent-size', 2);
 const sortKeys = useStorage('yaml-prettify:sort-keys', false);
 
-const cleanYaml = computed(() => withDefaultOnError(() => formatYaml({ rawYaml, indentSize, sortKeys }), ''));
+const formatted = computed(() => withDefaultOnError(() => formatYaml(rawYaml.value, {
+  indentSize: indentSize.value ?? 2,
+  sortKeys: sortKeys.value,
+}), undefined));
 
-const rawYamlValidation = useValidation<string>({
-  source: rawYaml,
-  rules: computed(() => [
-    {
-      validator: (v: string) => v === '' || yaml.parse(v),
-      message: t('tools.yaml-prettify.invalidYaml'),
-    },
-  ]),
-});
+const rules = computed(() => [{
+  validator: () => formatted.value !== undefined,
+  message: t(sortKeys.value ? 'tools.yaml-prettify.invalidSortedYaml' : 'tools.yaml-prettify.invalidYaml'),
+}]);
+const validation = useValidation({ source: rawYaml, rules, watch: [rules, formatted] });
 </script>
 
 <template>
-  <div style="flex: 0 0 100%">
-    <div style="margin: 0 auto; max-width: 600px" flex justify-center gap-3>
-      <n-form-item :label="$t('tools.yaml-prettify.sortKeys')" label-placement="left" label-width="160">
-        <n-switch v-model:value="sortKeys" />
-      </n-form-item>
-      <n-form-item :label="$t('tools.yaml-prettify.indentSize')" label-placement="left" label-width="120" :show-feedback="false">
-        <n-input-number v-model:value="indentSize" min="1" max="10" style="width: 100px" />
-      </n-form-item>
-    </div>
+  <div flex flex-wrap items-center justify-center gap-x-5 gap-y-2>
+    <n-form-item :label="t('tools.yaml-prettify.sortKeys')" label-placement="left" :show-feedback="false">
+      <n-switch v-model:value="sortKeys" :aria-label="t('tools.yaml-prettify.sortKeys')" />
+    </n-form-item>
+    <n-form-item :label="t('tools.yaml-prettify.indentSize')" label-placement="left" :show-feedback="false">
+      <n-input-number v-model:value="indentSize" :min="1" :max="10" :precision="0" :placeholder="t('tools.yaml-prettify.indentSize')" w-100px>
+        <template #add-icon>
+          <icon-mdi-plus role="img" :aria-label="t('common.increase')" />
+        </template>
+        <template #minus-icon>
+          <icon-mdi-minus role="img" :aria-label="t('common.decrease')" />
+        </template>
+      </n-input-number>
+    </n-form-item>
   </div>
 
-  <n-form-item
-    :label="$t('tools.yaml-prettify.rawYaml')"
-    :feedback="rawYamlValidation.message"
-    :validation-status="rawYamlValidation.status"
-  >
-    <c-input-text
-      ref="inputElement"
-      v-model:value="rawYaml"
-      :placeholder="$t('tools.yaml-prettify.rawYamlPlaceholder')"
-      rows="20"
-      multiline
-      autocomplete="off"
-      autocorrect="off"
-      autocapitalize="off"
-      spellcheck="false"
-      monospace
-    />
-  </n-form-item>
-  <n-form-item :label="$t('tools.yaml-prettify.prettifiedYaml')">
-    <TextareaCopyable :value="cleanYaml" language="yaml" :follow-height-of="inputElement" />
-  </n-form-item>
+  <c-input-text
+    v-model:value="rawYaml"
+    :label="t('tools.yaml-prettify.rawYaml')"
+    :placeholder="t('tools.yaml-prettify.rawYamlPlaceholder')"
+    :validation="validation"
+    rows="20"
+    multiline
+    raw-text
+    monospace
+    autosize
+    test-id="input"
+  />
+  <div class="yaml-result" overflow-auto>
+    <div mb-5px>
+      {{ t('tools.yaml-prettify.prettifiedYaml') }}
+    </div>
+    <textarea-copyable :value="formatted ?? ''" language="yaml" />
+  </div>
 </template>
 
-<style lang="less" scoped>
-.result-card {
-  position: relative;
-  .copy-button {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-  }
+<style scoped>
+.yaml-result :deep(.n-scrollbar) {
+  max-width: calc(100% - 34px);
 }
 </style>

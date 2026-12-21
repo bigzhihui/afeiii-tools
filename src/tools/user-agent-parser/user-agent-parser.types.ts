@@ -7,6 +7,5 @@ export interface UserAgentResultSection {
   content: {
     label: string
     getValue: (blocks?: UAParser.IResult) => string | undefined
-    undefinedFallback?: string
   }[]
 }

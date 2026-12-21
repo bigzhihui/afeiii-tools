@@ -71,6 +71,11 @@ function linkTargets(document: PDFDocument) {
 
 describe('pdf utils', () => {
   describe('inspectPdf', () => {
+    it('rejects an empty page tree', async () => {
+      const empty = await PDFDocument.create();
+      expect(await inspectPdf(await empty.save({ addDefaultPage: false }))).toEqual({ ok: false, reason: 'invalid' });
+    });
+
     it('reports the page count of a valid file', async () => {
       expect(await inspectPdf(await pdfWithPages(3))).toEqual({ ok: true, pageCount: 3 });
     });

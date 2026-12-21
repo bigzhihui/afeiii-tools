@@ -1,5 +1,5 @@
 import { type MaybeRef, get } from '@vueuse/core';
-import JSON5 from 'json5';
+import { parseJson, stringifyJson } from '@/utils/json-integers';
 
 export { sortObjectKeys, formatJson };
 
@@ -17,7 +17,7 @@ function sortObjectKeys<T>(obj: T): T {
     .reduce((sortedObj, key) => {
       sortedObj[key] = sortObjectKeys((obj as Record<string, unknown>)[key]);
       return sortedObj;
-    }, {} as Record<string, unknown>) as T;
+    }, Object.create(null) as Record<string, unknown>) as T;
 }
 
 function formatJson({
@@ -29,7 +29,7 @@ function formatJson({
   sortKeys?: MaybeRef<boolean>
   indentSize?: MaybeRef<number>
 }) {
-  const parsedObject = JSON5.parse(get(rawJson));
+  const parsedObject = parseJson(get(rawJson));
 
-  return JSON.stringify(get(sortKeys) ? sortObjectKeys(parsedObject) : parsedObject, null, get(indentSize));
+  return stringifyJson(get(sortKeys) ? sortObjectKeys(parsedObject) : parsedObject, get(indentSize));
 }

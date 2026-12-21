@@ -18,6 +18,7 @@ import AppFooter from '@/components/AppFooter.vue';
 
 const themeVars = useThemeVars();
 const styleStore = useStyleStore();
+const isDev = import.meta.env.DEV;
 const version = config.app.version;
 const commitSha = config.app.lastCommitSha.slice(0, 7);
 
@@ -108,8 +109,8 @@ const tools = computed<ToolCategory[]>(() => [
             </c-button>
           </c-tooltip>
 
-          <c-tooltip :tooltip="$t('home.uiLib')" position="bottom">
-            <c-button v-if="config.app.env === 'development'" to="/c-lib" circle variant="text" :aria-label="$t('home.uiLib')">
+          <c-tooltip v-if="isDev" :tooltip="$t('home.uiLib')" position="bottom">
+            <c-button to="/c-lib" circle variant="text" :aria-label="$t('home.uiLib')">
               <icon-mdi:brush-variant text-20px />
             </c-button>
           </c-tooltip>

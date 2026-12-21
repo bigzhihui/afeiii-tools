@@ -1,89 +1,68 @@
 <script setup lang="ts">
-import { useBase64 } from '@vueuse/core';
-import type { Ref } from 'vue';
-import { useI18n } from 'vue-i18n';
 import { useCopy } from '@/composable/copy';
-import { getExtensionFromMimeType, getMimeTypeFromBase64, previewImageFromBase64, useDownloadFileFromBase64Refs } from '@/composable/downloadBase64';
+import { parseBase64File, useDownloadFileFromBase64Refs } from '@/composable/downloadBase64';
 import { useValidation } from '@/composable/validation';
-import { isValidBase64 } from '@/utils/base64';
 
-const { t } = useI18n();
-
+const { t, locale } = useI18n();
 const fileName = ref('file');
 const fileExtension = ref('');
 const base64Input = ref('');
+const file = computed(() => parseBase64File(base64Input.value));
 const { download } = useDownloadFileFromBase64Refs({
-  source: base64Input,
-  filename: fileName,
-  extension: fileExtension,
+  source: computed(() => file.value?.url ?? ''),
+  filename: computed(() => fileName.value.trim() || 'file'),
+  extension: computed(() => fileExtension.value.trim().replace(/^\.+/, '')),
 });
-
-const rules = computed(() => [
-  {
-    message: t('tools.base64-file-converter.invalidBase64'),
-    validator: (value: string) => isValidBase64(value.trim()),
-  },
-]);
-
 const base64InputValidation = useValidation({
   source: base64Input,
-  rules,
+  watch: [locale],
+  rules: computed(() => [{
+    message: t('tools.base64-file-converter.invalidBase64'),
+    validator: (value: string) => !value.trim() || !!file.value,
+  }]),
 });
 
-watch(
-  base64Input,
-  (newValue, _) => {
-    const { mimeType } = getMimeTypeFromBase64({ base64String: newValue });
-    if (mimeType) {
-      fileExtension.value = getExtensionFromMimeType(mimeType) || fileExtension.value;
-    }
-  },
-);
+const preview = ref('');
+const previewError = ref(false);
+watch(file, (value, oldValue) => {
+  preview.value = '';
+  previewError.value = false;
+  if (!fileExtension.value || fileExtension.value === oldValue?.extension) {
+    fileExtension.value = value?.extension ?? '';
+  }
+});
 
 function previewImage() {
-  if (!base64InputValidation.isValid) {
-    return;
-  }
-  try {
-    const image = previewImageFromBase64(base64Input.value);
-    image.style.maxWidth = '100%';
-    image.style.maxHeight = '400px';
-    const previewContainer = document.getElementById('previewContainer');
-    if (previewContainer) {
-      previewContainer.innerHTML = '';
-      previewContainer.appendChild(image);
-    }
-  }
-  catch (_) {
-    //
-  }
+  previewError.value = false;
+  preview.value = file.value?.url ?? '';
 }
 
-function downloadFile() {
-  if (!base64InputValidation.isValid) {
-    return;
-  }
-
-  try {
-    download();
-  }
-  catch (_) {
-    //
-  }
-}
-
-const fileInput = ref() as Ref<File>;
-const { base64: fileBase64 } = useBase64(fileInput);
+const fileBase64 = ref('');
+const readFailed = ref(false);
 const { copy: copyFileBase64 } = useCopy({
   source: fileBase64,
   text: computed(() => t('tools.base64-file-converter.copied')),
 });
 
-async function onUpload(file: File) {
-  if (file) {
-    fileInput.value = file;
+let reader: FileReader | undefined;
+function onUpload(selected: File) {
+  reader?.abort();
+  fileBase64.value = '';
+  readFailed.value = selected.size === 0;
+  if (readFailed.value) {
+    return;
   }
+  const current = new FileReader();
+  reader = current;
+  current.onload = () => {
+    fileBase64.value = String(current.result);
+  };
+  current.onerror = () => {
+    readFailed.value = true;
+  };
+  current.readAsDataURL(selected);
 }
+onBeforeUnmount(() => reader?.abort());
 </script>
 
 <template>
@@ -108,6 +87,8 @@ async function onUpload(file: File) {
     </n-grid>
     <c-input-text
       v-model:value="base64Input"
+      :label="t('tools.base64-file-converter.inputLabel')"
+      raw-text
       multiline
       :placeholder="$t('tools.base64-file-converter.base64InputPlaceholder')"
       rows="5"
@@ -115,15 +96,23 @@ async function onUpload(file: File) {
       mb-2
     />
 
-    <div flex justify-center py-2>
-      <div id="previewContainer" />
+    <div v-if="preview" flex justify-center py-2>
+      <img
+        :src="preview"
+        :alt="t('tools.base64-file-converter.previewImage')"
+        style="max-width: 100%; max-height: 400px;"
+        @error="preview = ''; previewError = true"
+      >
     </div>
+    <p v-if="previewError" role="alert">
+      {{ t('tools.base64-file-converter.previewError') }}
+    </p>
 
-    <div flex justify-center gap-3>
-      <c-button :disabled="base64Input === '' || !base64InputValidation.isValid" @click="previewImage()">
+    <div flex flex-wrap justify-center gap-3>
+      <c-button :disabled="!file" :aria-disabled="!file" @click="previewImage()">
         {{ $t('tools.base64-file-converter.previewImage') }}
       </c-button>
-      <c-button :disabled="base64Input === '' || !base64InputValidation.isValid" @click="downloadFile()">
+      <c-button :disabled="!file" :aria-disabled="!file" @click="download()">
         {{ $t('tools.base64-file-converter.downloadFile') }}
       </c-button>
     </div>
@@ -131,8 +120,12 @@ async function onUpload(file: File) {
 
   <c-card :title="$t('tools.base64-file-converter.fileToBase64Title')">
     <c-file-upload :title="$t('tools.base64-file-converter.uploadPrompt')" @file-upload="onUpload" />
+    <p v-if="readFailed" role="alert">
+      {{ t('tools.base64-file-converter.readFailed') }}
+    </p>
     <c-input-text
       :value="fileBase64"
+      :label="t('tools.base64-file-converter.outputLabel')"
       multiline
       readonly
       :placeholder="$t('tools.base64-file-converter.fileBase64Placeholder')"
@@ -141,15 +134,9 @@ async function onUpload(file: File) {
     />
 
     <div flex justify-center>
-      <c-button @click="copyFileBase64()">
+      <c-button :disabled="!fileBase64" :aria-disabled="!fileBase64" @click="copyFileBase64()">
         {{ $t('tools.base64-file-converter.copyButton') }}
       </c-button>
     </div>
   </c-card>
 </template>
-
-<style lang="less" scoped>
-::v-deep(.n-upload-trigger) {
-  width: 100%;
-}
-</style>

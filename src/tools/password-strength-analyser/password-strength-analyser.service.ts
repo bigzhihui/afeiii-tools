@@ -9,17 +9,20 @@ function prettifyExponentialNotation(exponentialNotation: number) {
   return exponent ? `${prettyBase}e${exponent}` : prettyBase;
 }
 
-function getHumanFriendlyDuration({ seconds }: { seconds: number }) {
+function getHumanFriendlyDuration({ seconds, chinese }: { seconds: number; chinese: boolean }) {
+  if (!Number.isFinite(seconds)) {
+    return chinese ? '超出估算范围' : 'Outside the estimate range';
+  }
   if (seconds <= 0.001) {
-    return 'Instantly';
+    return chinese ? '不足 1 毫秒' : 'Less than a millisecond';
   }
 
-  if (seconds <= 1) {
-    return 'Less than a second';
+  if (seconds < 1) {
+    return chinese ? '不足 1 秒' : 'Less than a second';
   }
 
   const timeUnits = [
-    { unit: 'millenium', secondsInUnit: 31536000000, format: prettifyExponentialNotation, plural: 'millennia' },
+    { unit: 'millennium', secondsInUnit: 31536000000, format: prettifyExponentialNotation, plural: 'millennia' },
     { unit: 'century', secondsInUnit: 3153600000, plural: 'centuries' },
     { unit: 'decade', secondsInUnit: 315360000, plural: 'decades' },
     { unit: 'year', secondsInUnit: 31536000, plural: 'years' },
@@ -31,8 +34,9 @@ function getHumanFriendlyDuration({ seconds }: { seconds: number }) {
     { unit: 'second', secondsInUnit: 1, plural: 'seconds' },
   ];
 
+  const units = ['千年', '世纪', '个十年', '年', '个月', '周', '天', '小时', '分钟', '秒'];
   return _.chain(timeUnits)
-    .map(({ unit, secondsInUnit, plural, format = _.identity }) => {
+    .map(({ unit, secondsInUnit, plural, format = _.identity }, index) => {
       const quantity = Math.floor(seconds / secondsInUnit);
       seconds %= secondsInUnit;
 
@@ -41,27 +45,29 @@ function getHumanFriendlyDuration({ seconds }: { seconds: number }) {
       }
 
       const formattedQuantity = format(quantity);
-      return `${formattedQuantity} ${quantity > 1 ? plural : unit}`;
+      return chinese ? `${formattedQuantity} ${units[index]}` : `${formattedQuantity} ${quantity > 1 ? plural : unit}`;
     })
     .compact()
     .take(2)
-    .join(', ')
+    .join(chinese ? '，' : ', ')
     .value();
 }
 
-function getPasswordCrackTimeEstimation({ password, guessesPerSecond = 1e9 }: { password: string; guessesPerSecond?: number }) {
+function getPasswordCrackTimeEstimation({ password, guessesPerSecond = 1e9, chinese = false }: { password: string; guessesPerSecond?: number; chinese?: boolean }) {
   const charsetLength = getCharsetLength({ password });
-  const passwordLength = password.length;
+  const passwordLength = Array.from(password).length;
+  const supported = passwordLength > 0 && /^[ -~]+$/.test(password);
 
   const entropy = password === '' ? 0 : Math.log2(charsetLength) * passwordLength;
 
   const secondsToCrack = 2 ** entropy / guessesPerSecond;
 
-  const crackDurationFormatted = getHumanFriendlyDuration({ seconds: secondsToCrack });
+  const crackDurationFormatted = getHumanFriendlyDuration({ seconds: secondsToCrack, chinese });
 
   const score = Math.min(entropy / 128, 1);
 
   return {
+    supported,
     entropy,
     charsetLength,
     passwordLength,
@@ -75,7 +81,7 @@ function getCharsetLength({ password }: { password: string }) {
   const hasLowercase = /[a-z]/.test(password);
   const hasUppercase = /[A-Z]/.test(password);
   const hasDigits = /\d/.test(password);
-  const hasSpecialChars = /\W|_/.test(password);
+  const hasSpecialChars = /[!-/:-@[-`{-~]/.test(password);
 
   let charsetLength = 0;
 
@@ -92,5 +98,5 @@ function getCharsetLength({ password }: { password: string }) {
     charsetLength += 32;
   }
 
-  return charsetLength;
+  return charsetLength + (password.includes(' ') ? 1 : 0);
 }

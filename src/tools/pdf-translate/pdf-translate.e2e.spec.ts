@@ -10,12 +10,14 @@ test.describe('Tool - PDF translation', () => {
   });
 
   test('says that files go to the third-party service', async ({ page }) => {
-    await expect(page.getByTestId('pdf-translate-notice')).toContainText('files are uploaded to the pdf2zh.com server');
+    await expect(page.getByTestId('pdf-translate-notice')).toContainText('files are uploaded to pdf2zh.com');
   });
 
-  test('links to the online service and the desktop app in new tabs', async ({ page }) => {
+  test('links to the online service, releases and project in new tabs', async ({ page }) => {
+    await expect(page.getByTestId('extract')).toHaveAttribute('href', '/pdf-extract-pages');
+    await expect(page.getByTestId('ocr')).toHaveAttribute('href', '/more-pdf-tools');
     const links = {
-      'pdf-translate-open': 'https://pdf2zh.com',
+      'pdf-translate-open': 'https://pdf2zh.com/',
       'pdf-translate-desktop': 'https://github.com/PDFMathTranslate/PDFMathTranslate/releases',
       'pdf-translate-repo': 'https://github.com/PDFMathTranslate/PDFMathTranslate',
     };
@@ -24,7 +26,7 @@ test.describe('Tool - PDF translation', () => {
       const link = page.getByTestId(testId);
       await expect(link).toHaveAttribute('href', href);
       await expect(link).toHaveAttribute('target', '_blank');
-      await expect(link).toHaveAttribute('rel', 'noopener');
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     }
   });
 });

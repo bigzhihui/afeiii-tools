@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { lib } from 'crypto-js';
-import { MD5, RIPEMD160, SHA1, SHA224, SHA256, SHA3, SHA384, SHA512, enc } from 'crypto-js';
+import { MD5, RIPEMD160, SHA1, SHA224, SHA256, SHA384, SHA512 } from 'crypto-js';
 
 import InputCopyable from '../../components/InputCopyable.vue';
-import { convertHexToBin } from './hash-text.service';
+import type { Encoding } from './hash-text.service';
+import { formatDigest, keccak512, normalizeEncoding } from './hash-text.service';
 import { useQueryParam } from '@/composable/queryParams';
 
 const algos = {
@@ -13,17 +13,19 @@ const algos = {
   SHA224,
   SHA512,
   SHA384,
-  SHA3,
+  'Keccak-512': keccak512,
   RIPEMD160,
 } as const;
 
-type AlgoNames = keyof typeof algos;
-type Encoding = keyof typeof enc | 'Bin';
-const algoNames = Object.keys(algos) as AlgoNames[];
-const encoding = useQueryParam<Encoding>({ defaultValue: 'Hex', name: 'encoding' });
+const algoNames = Object.keys(algos) as (keyof typeof algos)[];
+const queryEncoding = useQueryParam<string>({ defaultValue: 'Hex', name: 'encoding' });
+const encoding = computed({
+  get: () => normalizeEncoding(queryEncoding.value),
+  set: (value: Encoding) => { queryEncoding.value = value; },
+});
 const clearText = ref('');
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const encodingOptions = computed(() => [
   {
@@ -44,15 +46,10 @@ const encodingOptions = computed(() => [
   },
 ]);
 
-function formatWithEncoding(words: lib.WordArray, encoding: Encoding) {
-  if (encoding === 'Bin') {
-    return convertHexToBin(words.toString(enc.Hex));
-  }
-
-  return words.toString(enc[encoding]);
-}
-
-const hashText = (algo: AlgoNames, value: string) => formatWithEncoding(algos[algo](value), encoding.value);
+const digests = computed(() => algoNames.map(name => ({
+  name,
+  value: formatDigest(algos[name](clearText.value), encoding.value),
+})));
 </script>
 
 <template>
@@ -72,20 +69,31 @@ const hashText = (algo: AlgoNames, value: string) => formatWithEncoding(algos[al
       <n-divider />
 
       <c-select
+        :key="locale"
         v-model:value="encoding"
         mb-4
         :label="t('tools.hash-text.digestEncoding')"
         :options="encodingOptions"
       />
 
-      <div v-for="algo in algoNames" :key="algo" style="margin: 5px 0">
+      <div v-for="{ name, value } in digests" :key="name" :data-algorithm="name" style="margin: 5px 0">
         <n-input-group>
           <n-input-group-label style="flex: 0 0 120px">
-            {{ algo }}
+            {{ name }}
           </n-input-group-label>
-          <InputCopyable :value="hashText(algo, clearText)" readonly />
+          <InputCopyable :value="value" :label="name" class="digest" placeholder=" " readonly />
         </n-input-group>
       </div>
     </c-card>
   </div>
 </template>
+
+<style scoped>
+.digest :deep(label) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+</style>

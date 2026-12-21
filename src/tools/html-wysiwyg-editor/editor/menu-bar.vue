@@ -160,7 +160,7 @@ const items = computed<MenuItem[]>(() => [
 </script>
 
 <template>
-  <div flex items-center>
+  <div flex flex-wrap items-center p-2>
     <template v-for="(item, index) in items">
       <n-divider v-if="item.type === 'divider'" :key="`divider${index}`" vertical />
       <MenuBarItem v-else-if="item.type === 'button'" :key="index" v-bind="item" />

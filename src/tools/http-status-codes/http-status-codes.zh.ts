@@ -20,6 +20,10 @@ export const zhStatusCodes: Record<number, StatusCodeTranslation> = {
     name: 'Early Hints (早期提示)',
     description: '服务器在发送最终 HTTP 消息前向客户端预载关键资源链接头。',
   },
+  104: {
+    name: 'Upload Resumption Supported (支持续传，临时注册)',
+    description: '服务器告知客户端本次上传支持断点续传。',
+  },
   200: {
     name: 'OK (成功)',
     description: '请求已成功，这是成功 HTTP 请求的标准响应。',
@@ -69,8 +73,8 @@ export const zhStatusCodes: Record<number, StatusCodeTranslation> = {
     description: '请求的资源已永久分配了新的 URI，未来的所有请求都应使用该 URI。',
   },
   302: {
-    name: 'Found (临时移动)',
-    description: '请求的资源临时分配到了另一个 URI。',
+    name: 'Found (临时重定向)',
+    description: '资源暂时移到了另一个地址。跟随跳转时，客户端可能把 POST 改为 GET。',
   },
   303: {
     name: 'See Other (查看其他)',
@@ -85,8 +89,8 @@ export const zhStatusCodes: Record<number, StatusCodeTranslation> = {
     description: '请求的资源必须通过指定的代理才能访问（由于安全考虑已被弃用）。',
   },
   306: {
-    name: 'Switch Proxy (切换代理)',
-    description: '不再使用。原意为后续请求应使用指定的代理。',
+    name: 'Unused (未使用)',
+    description: '此编号已保留，不再使用。旧资料里可能写作 Switch Proxy。',
   },
   307: {
     name: 'Temporary Redirect (临时重定向)',
@@ -94,15 +98,15 @@ export const zhStatusCodes: Record<number, StatusCodeTranslation> = {
   },
   308: {
     name: 'Permanent Redirect (永久重定向)',
-    description: '请求和未来的所有请求都应使用相同的请求方法在另一个 URI 上重新发起。',
+    description: '资源已永久迁移，客户端跟随跳转时保留原请求方法。',
   },
   400: {
     name: 'Bad Request (错误请求)',
     description: '由于明显的客户端错误（如格式错误的请求语法、无效路由），服务器无法处理该请求。',
   },
   401: {
-    name: 'Unauthorized (未授权)',
-    description: '类似于 403 Forbidden，但专门用于需要身份认证且认证失败或尚未提供的情况。',
+    name: 'Unauthorized (需要身份验证)',
+    description: '请求缺少有效的身份凭据。查看响应头 WWW-Authenticate，确认服务端要求的认证方式。',
   },
   402: {
     name: 'Payment Required (需要付款)',
@@ -110,7 +114,7 @@ export const zhStatusCodes: Record<number, StatusCodeTranslation> = {
   },
   403: {
     name: 'Forbidden (禁止访问)',
-    description: '请求有效，但服务器拒绝执行操作。客户端没有访问该资源的权限。',
+    description: '服务器理解了请求，但拒绝执行。可核对当前身份的权限和资源访问规则。',
   },
   404: {
     name: 'Not Found (未找到)',
@@ -149,8 +153,8 @@ export const zhStatusCodes: Record<number, StatusCodeTranslation> = {
     description: '服务器未满足请求者在请求头字段中设置的一个或多个前提先决条件。',
   },
   413: {
-    name: 'Payload Too Large (有效载荷过大)',
-    description: '请求提交的数据量大于服务器愿意或能够处理的限度。',
+    name: 'Content Too Large (请求内容过大)',
+    description: '请求体超过服务器愿意处理的大小。旧版客户端可能显示 Payload Too Large。',
   },
   414: {
     name: 'URI Too Long (URI 过长)',
@@ -169,16 +173,16 @@ export const zhStatusCodes: Record<number, StatusCodeTranslation> = {
     description: '服务器无法满足请求头中 Expect 字段所规定的要求。',
   },
   418: {
-    name: 'I\'m a teapot (我是一只茶壶)',
-    description: 'RFC 2324 愚人节笑话：服务器拒绝尝试用茶壶冲泡咖啡。',
+    name: 'Unused (未使用)',
+    description: '此编号已保留。旧资料里的 I\'m a teapot（我是一只茶壶）来自愚人节规范。',
   },
   421: {
     name: 'Misdirected Request (误导的请求)',
     description: '请求被定向到了无法生成该响应的服务器（如连接重用导致的路由错误）。',
   },
   422: {
-    name: 'Unprocessable Entity (无法处理的实体)',
-    description: '请求格式正确，但由于包含语义错误而无法被服务器遵循和处理（WebDAV 扩展）。',
+    name: 'Unprocessable Content (内容无法处理)',
+    description: '服务器识别了内容类型，语法也正确，但无法处理其中的指令。也称 Unprocessable Entity。',
   },
   423: {
     name: 'Locked (已锁定)',
@@ -202,7 +206,7 @@ export const zhStatusCodes: Record<number, StatusCodeTranslation> = {
   },
   429: {
     name: 'Too Many Requests (请求过多)',
-    description: '客户端在给定的时间段内发送了过多请求（受到速率限制）。',
+    description: '一定时间内的请求次数超过限制。响应如果包含 Retry-After，可据此判断何时重试。',
   },
   431: {
     name: 'Request Header Fields Too Large (请求头字段过大)',
@@ -249,8 +253,8 @@ export const zhStatusCodes: Record<number, StatusCodeTranslation> = {
     description: '服务器在处理 WebDAV 绑定请求时检测到了无限死循环。',
   },
   510: {
-    name: 'Not Extended (未扩展)',
-    description: '服务器需要对请求进行进一步的策略扩展才能满足该请求。',
+    name: 'Not Extended (已废弃)',
+    description: '历史上的 HTTP 扩展机制曾用它表示需要额外的扩展信息。',
   },
   511: {
     name: 'Network Authentication Required (需要网络身份验证)',

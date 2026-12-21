@@ -4,7 +4,7 @@ import { useTemplateRefsList, useVModel } from '@vueuse/core';
 import { NInputNumber } from 'naive-ui';
 import { nextTick } from 'vue';
 
-const props = defineProps<{ values: (number | null)[] }>();
+const props = defineProps<{ values: (number | null)[]; group: string }>();
 
 const emit = defineEmits(['update:values']);
 
@@ -36,11 +36,11 @@ function onInputEnter(index: number) {
         v-model:value="values[index]"
         :show-button="false"
         :placeholder="$t('tools.benchmark-builder.measurePlaceholder')"
-        autofocus
+        :input-props="{ 'aria-label': `${group} · ${$t('tools.benchmark-builder.suiteValues')} ${index + 1}` }"
         @keydown.enter="onInputEnter(index)"
       />
       <c-tooltip :tooltip="$t('tools.benchmark-builder.deleteMeasureTooltip')">
-        <c-button circle variant="text" @click="values.splice(index, 1)">
+        <c-button :aria-label="`${$t('tools.benchmark-builder.deleteMeasureTooltip')} ${index + 1}`" circle variant="text" @click="values.splice(index, 1)">
           <n-icon :component="Trash" depth="3" size="18" />
         </c-button>
       </c-tooltip>

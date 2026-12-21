@@ -1,18 +1,14 @@
 <script setup lang="ts">
-import { stringify } from 'yaml';
-import JSON5 from 'json5';
-import { useI18n } from 'vue-i18n';
 import type { UseValidationRule } from '@/composable/validation';
-import { isNotThrowing } from '@/utils/boolean';
-import { withDefaultOnError } from '@/utils/defaults';
+import { createConversion, jsonToYaml } from '@/utils/yaml-conversion';
 
 const { t } = useI18n();
-
-const transformer = (value: string) => withDefaultOnError(() => stringify(JSON5.parse(value)), '');
+const convert = createConversion(jsonToYaml);
+const transformer = (value: string) => convert(value) ?? '';
 
 const rules = computed<UseValidationRule<string>[]>(() => [
   {
-    validator: (value: string) => value === '' || isNotThrowing(() => stringify(JSON5.parse(value))),
+    validator: (value: string) => convert(value) !== undefined,
     message: t('tools.json-to-yaml-converter.invalidJson'),
   },
 ]);

@@ -1,24 +1,34 @@
 <script setup lang="ts">
-import JSON5 from 'json5';
-import { convertArrayToCsv } from './json-to-csv.service';
+import { convertArrayToCsv, parseRows } from './json-to-csv.service';
 import type { UseValidationRule } from '@/composable/validation';
 import { withDefaultOnError } from '@/utils/defaults';
 
 const { t } = useI18n();
 
+// The validator and the CSV output consume the same input on each keystroke.
+let lastInput: string | undefined;
+let rows: ReturnType<typeof parseRows> | undefined;
+function readRows(value: string) {
+  if (lastInput !== value) {
+    lastInput = value;
+    rows = withDefaultOnError(() => parseRows(value), undefined);
+  }
+  return rows;
+}
+
 function transformer(value: string) {
-  return withDefaultOnError(() => {
-    if (value === '') {
-      return '';
-    }
-    return convertArrayToCsv({ array: JSON5.parse(value) });
-  }, '');
+  const array = readRows(value);
+  return array ? convertArrayToCsv({ array }) : '';
 }
 
 const rules = computed<UseValidationRule<string>[]>(() => [
   {
-    validator: (v: string) => v === '' || JSON5.parse(v),
+    validator: (v: string) => v === '' || readRows(v) !== undefined,
     message: t('tools.json-to-csv.invalidJson'),
+  },
+  {
+    validator: (v: string) => readRows(v) !== null,
+    message: t('tools.json-to-csv.invalidRows'),
   },
 ]);
 </script>

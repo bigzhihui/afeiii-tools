@@ -18,7 +18,7 @@ export const tool = defineTool({
     'SHA224',
     'SHA512',
     'SHA384',
-    'SHA3',
+    'Keccak-512',
     'RIPEMD160',
   ],
   component: () => import('./hash-text.vue'),

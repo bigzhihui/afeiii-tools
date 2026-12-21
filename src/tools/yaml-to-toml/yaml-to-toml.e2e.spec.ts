@@ -9,7 +9,7 @@ test.describe('Tool - YAML to TOML', () => {
     await expect(page).toHaveTitle('YAML to TOML - Thirteen Months Toolbox');
   });
 
-  test('JSON is parsed and outputs clean TOML', async ({ page }) => {
+  test('YAML is parsed and outputs clean TOML', async ({ page }) => {
     await page.getByTestId('input').fill(`
 foo: bar
 list:
@@ -19,18 +19,18 @@ list:
     number: 1
     `.trim());
 
-    const generatedJson = await page.getByTestId('area-content').innerText();
+    const generatedToml = await page.getByTestId('area-content').innerText();
 
-    expect(generatedJson.trim()).toEqual(
+    expect(generatedToml.trim()).toEqual(
       `
 foo = "bar"
 
 [list]
 name = "item"
 
-  [list.another]
-  key = "value"
-  number = 1
+[list.another]
+key = "value"
+number = 1
    `.trim(),
     );
   });

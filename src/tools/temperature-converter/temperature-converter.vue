@@ -1,120 +1,39 @@
 <script setup lang="ts">
-import _ from 'lodash';
-import {
-  convertCelsiusToKelvin,
-  convertDelisleToKelvin,
-  convertFahrenheitToKelvin,
-  convertKelvinToCelsius,
-  convertKelvinToDelisle,
-  convertKelvinToFahrenheit,
-  convertKelvinToNewton,
-  convertKelvinToRankine,
-  convertKelvinToReaumur,
-  convertKelvinToRomer,
-  convertNewtonToKelvin,
-  convertRankineToKelvin,
-  convertReaumurToKelvin,
-  convertRomerToKelvin,
-} from './temperature-converter.models';
+import { type Scale, convertTemperature, scales } from './temperature-converter.models';
+import { useCopy } from '@/composable/copy';
 
-type TemperatureScale = 'kelvin' | 'celsius' | 'fahrenheit' | 'rankine' | 'delisle' | 'newton' | 'reaumur' | 'romer';
+const { t } = useI18n();
+const source = ref<Scale>('celsius');
+const input = ref('0');
+const result = computed(() => convertTemperature(source.value, input.value));
+const { copy } = useCopy({ text: () => t('common.copied') });
 
-const units = reactive<
-  Record<
-    string | TemperatureScale,
-    { title: string; unit: string; ref: number; toKelvin: (v: number) => number; fromKelvin: (v: number) => number }
-  >
-      >({
-        kelvin: {
-          title: 'Kelvin',
-          unit: 'K',
-          ref: 0,
-          toKelvin: _.identity,
-          fromKelvin: _.identity,
-        },
-        celsius: {
-          title: 'Celsius',
-          unit: '°C',
-          ref: 0,
-          toKelvin: convertCelsiusToKelvin,
-          fromKelvin: convertKelvinToCelsius,
-        },
-        fahrenheit: {
-          title: 'Fahrenheit',
-          unit: '°F',
-          ref: 0,
-          toKelvin: convertFahrenheitToKelvin,
-          fromKelvin: convertKelvinToFahrenheit,
-        },
-        rankine: {
-          title: 'Rankine',
-          unit: '°R',
-          ref: 0,
-          toKelvin: convertRankineToKelvin,
-          fromKelvin: convertKelvinToRankine,
-        },
-        delisle: {
-          title: 'Delisle',
-          unit: '°De',
-          ref: 0,
-          toKelvin: convertDelisleToKelvin,
-          fromKelvin: convertKelvinToDelisle,
-        },
-        newton: {
-          title: 'Newton',
-          unit: '°N',
-          ref: 0,
-          toKelvin: convertNewtonToKelvin,
-          fromKelvin: convertKelvinToNewton,
-        },
-        reaumur: {
-          title: 'Réaumur',
-          unit: '°Ré',
-          ref: 0,
-          toKelvin: convertReaumurToKelvin,
-          fromKelvin: convertKelvinToReaumur,
-        },
-        romer: {
-          title: 'Rømer',
-          unit: '°Rø',
-          ref: 0,
-          toKelvin: convertRomerToKelvin,
-          fromKelvin: convertKelvinToRomer,
-        },
-      });
-
-function update(key: TemperatureScale) {
-  const { ref: value, toKelvin } = units[key];
-
-  const kelvins = toKelvin(value) ?? 0;
-
-  _.chain(units)
-    .omit(key)
-    .forEach(({ fromKelvin }, index) => {
-      units[index].ref = Math.floor((fromKelvin(kelvins) ?? 0) * 100) / 100;
-    })
-    .value();
+function update(key: Scale, text: string) {
+  source.value = key;
+  input.value = text;
 }
-
-update('kelvin');
 </script>
 
 <template>
-  <div>
-    <n-input-group v-for="[key, { unit }] in Object.entries(units)" :key="key" mb-3 w-full>
-      <n-input-group-label style="width: 140px">
-        {{ $t(`tools.temperature-converter.units.${key}`) }}
-      </n-input-group-label>
-
-      <n-input-number
-        v-model:value="units[key].ref"
-        style="flex: 1"
-        @update:value="() => update(key as TemperatureScale)"
-      />
-
-      <n-input-group-label style="width: 50px">
-        {{ unit }}
-      </n-input-group-label>
-    </n-input-group>
+  <div grid gap-4 sm:grid-cols-2>
+    <div v-for="({ unit }, key) in scales" :key="key" min-w-0>
+      <c-input-text
+        :value="result.values[key] ?? ''" :label="`${t(`tools.temperature-converter.units.${key}`)} (${unit})`"
+        :data-test-id="key" raw-text placeholder="—" @update:value="update(key, $event)"
+      >
+        <template #suffix>
+          <c-button
+            circle variant="text" size="small" :aria-label="`${t('common.copy')} ${unit}`"
+            :disabled="!!result.error || !result.values[key]?.trim()" :aria-disabled="!!result.error || !result.values[key]?.trim()"
+            @click="copy(result.values[key])"
+          >
+            <icon-mdi-content-copy />
+          </c-button>
+        </template>
+      </c-input-text>
+      <div v-if="key === source && result.error" mt-2 role="status">
+        {{ t(`tools.temperature-converter.${result.error}`) }}
+      </div>
+    </div>
   </div>
 </template>

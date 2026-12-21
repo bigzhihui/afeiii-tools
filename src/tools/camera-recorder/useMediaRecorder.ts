@@ -1,114 +1,68 @@
-import { type Ref, computed, ref } from 'vue';
+import type { Ref } from 'vue';
 
-export { useMediaRecorder };
+export function useMediaRecorder(stream: Ref<MediaStream | undefined>, onVideo: (blob: Blob) => void, onError: () => void) {
+  const isRecordingSupported = typeof MediaRecorder !== 'undefined' && !!MediaRecorder.isTypeSupported?.('video/webm');
+  const recordingState = ref<'stopped' | 'starting' | 'recording' | 'paused' | 'saving'>('stopped');
+  let recorder: MediaRecorder | undefined;
 
-function useMediaRecorder({ stream }: { stream: Ref<MediaStream | undefined> }): {
-  isRecordingSupported: Ref<boolean>
-  recordingState: Ref<'stopped' | 'recording' | 'paused'>
-  startRecording: () => void
-  stopRecording: () => void
-  pauseRecording: () => void
-  resumeRecording: () => void
-  onRecordAvailable: (cb: (url: string) => void) => void
-} {
-  const isRecordingSupported = computed(() => MediaRecorder.isTypeSupported('video/webm'));
-  const mediaRecorder = ref<MediaRecorder | null>(null);
-  const recordedChunks = ref<Blob[]>([]);
-  const recordAvailable = createEventHook();
-  const recordingState = ref<'stopped' | 'recording' | 'paused'>('stopped');
-
-  const createVideo = () => {
-    const blob = new Blob(recordedChunks.value, { type: 'video/webm' });
-    const url = URL.createObjectURL(blob);
-    recordedChunks.value = [];
-    return url;
-  };
-
-  const startRecording = () => {
-    if (!isRecordingSupported.value) {
+  function startRecording() {
+    if (!stream.value || recorder || !isRecordingSupported) {
       return;
     }
-    if (!stream.value) {
-      return;
+    try {
+      const current = new MediaRecorder(stream.value, { mimeType: 'video/webm' });
+      const chunks: Blob[] = [];
+      let failed = false;
+      current.ondataavailable = ({ data }) => {
+        if (data.size) {
+          chunks.push(data);
+          // Pausing before the first encoded chunk can leave Chromium with a header-only WebM.
+          if (recordingState.value === 'starting') {
+            recordingState.value = 'recording';
+          }
+        }
+      };
+      current.onerror = () => {
+        failed = true;
+      };
+      current.onstop = () => {
+        recorder = undefined;
+        recordingState.value = 'stopped';
+        if (failed || !chunks.length) {
+          onError();
+          return;
+        }
+        onVideo(new Blob(chunks, { type: 'video/webm' }));
+      };
+      current.start(250);
+      recorder = current;
+      recordingState.value = 'starting';
     }
-    if (recordingState.value !== 'stopped') {
-      return;
+    catch {
+      onError();
     }
+  }
 
-    mediaRecorder.value = new MediaRecorder(stream.value, { mimeType: 'video/webm' });
-
-    mediaRecorder.value.ondataavailable = (e) => {
-      if (e.data.size > 0) {
-        recordedChunks.value.push(e.data);
-      }
-    };
-
-    mediaRecorder.value.onstop = () => {
-      recordAvailable.trigger(createVideo());
-    };
-
-    if (mediaRecorder.value.state !== 'inactive') {
-      return;
+  function pauseRecording() {
+    if (recordingState.value === 'recording' && recorder?.state === 'recording') {
+      recorder.pause();
+      recordingState.value = 'paused';
     }
+  }
 
-    mediaRecorder.value.start();
-    recordingState.value = 'recording';
-  };
-
-  const stopRecording = () => {
-    if (!isRecordingSupported.value) {
-      return;
+  function resumeRecording() {
+    if (recorder?.state === 'paused') {
+      recorder.resume();
+      recordingState.value = 'recording';
     }
-    if (!mediaRecorder.value) {
-      return;
-    }
-    if (recordingState.value === 'stopped') {
-      return;
-    }
+  }
 
-    mediaRecorder.value.stop();
-    recordingState.value = 'stopped';
-  };
-
-  const pauseRecording = () => {
-    if (!isRecordingSupported.value) {
-      return;
+  function stopRecording() {
+    if (recorder && recorder.state !== 'inactive') {
+      recordingState.value = 'saving';
+      recorder.stop();
     }
-    if (!mediaRecorder.value) {
-      return;
-    }
-    if (recordingState.value !== 'recording') {
-      return;
-    }
+  }
 
-    mediaRecorder.value.pause();
-    recordingState.value = 'paused';
-  };
-
-  const resumeRecording = () => {
-    if (!isRecordingSupported.value) {
-      return;
-    }
-    if (!mediaRecorder.value) {
-      return;
-    }
-
-    if (recordingState.value !== 'paused') {
-      return;
-    }
-
-    mediaRecorder.value.resume();
-    recordingState.value = 'recording';
-  };
-
-  return {
-    isRecordingSupported,
-    startRecording,
-    stopRecording,
-    pauseRecording,
-    resumeRecording,
-    recordingState,
-
-    onRecordAvailable: recordAvailable.on,
-  };
+  return { isRecordingSupported, recordingState, startRecording, pauseRecording, resumeRecording, stopRecording };
 }

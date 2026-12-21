@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   dateToExcelFormat,
+  dateToObjectId,
   excelFormatToDate,
   isExcelFormat,
   isISO8601DateTimeString,
@@ -76,6 +77,12 @@ describe('date-time-converter models', () => {
     test('should return true for valid RFC 7231 date strings', () => {
       expect(isRFC7231DateString('Sun, 06 Nov 1994 08:49:37 GMT')).toBe(true);
       expect(isRFC7231DateString('Tue, 22 Apr 2014 07:00:00 GMT')).toBe(true);
+    });
+
+    test('rejects calendar rollover and incorrect weekdays', () => {
+      expect(isRFC7231DateString('Fri, 31 Feb 2023 00:00:00 GMT')).toBe(false);
+      expect(isRFC7231DateString('Wed, 29 Feb 2024 00:00:00 GMT')).toBe(false);
+      expect(isRFC7231DateString('Thu, 29 Feb 2024 00:00:00 GMT')).toBe(true);
     });
 
     test('should return false for invalid RFC 7231 date strings', () => {
@@ -155,6 +162,25 @@ describe('date-time-converter models', () => {
       expect(isExcelFormat('foo')).toBe(false);
       expect(isExcelFormat('1.1.1')).toBe(false);
     });
+  });
+
+  test('handles signed seconds and milliseconds, including dates before 1970', () => {
+    expect(isUnixTimestamp('-1')).toBe(true);
+    expect(isTimestamp('-1704067200123')).toBe(true);
+    expect(isUnixTimestamp('1704067200123')).toBe(false);
+  });
+
+  test('pads ObjectId to 24 digits and rejects times outside the unsigned range', () => {
+    expect(dateToObjectId(new Date(0))).toBe('0'.repeat(24));
+    expect(dateToObjectId(new Date(1000))).toBe('000000010000000000000000');
+    expect(dateToObjectId(new Date(4294967295999))).toBe('ffffffff0000000000000000');
+    expect(dateToObjectId(new Date(-1))).toBe('');
+    expect(dateToObjectId(new Date(4294967296000))).toBe('');
+  });
+
+  test('round trips Excel fractions without dropping a millisecond', () => {
+    const date = new Date(1704067200123);
+    expect(excelFormatToDate(dateToExcelFormat(date))).toEqual(date);
   });
 
   describe('dateToExcelFormat', () => {

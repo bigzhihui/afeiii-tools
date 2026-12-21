@@ -1,25 +1,24 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n';
-import { convertAsciiBinaryToText, convertTextToAsciiBinary } from './text-to-binary.models';
-import { withDefaultOnError } from '@/utils/defaults';
+import { binaryToText, textToBinary } from './text-to-binary.models';
 import { useCopy } from '@/composable/copy';
-import { isNotThrowing } from '@/utils/boolean';
+import { useValidation } from '@/composable/validation';
+import { withDefaultOnError } from '@/utils/defaults';
 
 const { t } = useI18n();
 
 const inputText = ref('');
-const binaryFromText = computed(() => convertTextToAsciiBinary(inputText.value));
-const { copy: copyBinary } = useCopy({ source: binaryFromText });
+const binaryFromText = computed(() => textToBinary(inputText.value));
+const { copy: copyBinary } = useCopy({ source: binaryFromText, text: () => t('common.copied') });
 
 const inputBinary = ref('');
-const textFromBinary = computed(() => withDefaultOnError(() => convertAsciiBinaryToText(inputBinary.value), ''));
-const inputBinaryValidationRules = computed(() => [
-  {
-    validator: (value: string) => isNotThrowing(() => convertAsciiBinaryToText(value)),
-    message: t('tools.text-to-binary.binaryValidationMessage'),
-  },
-]);
-const { copy: copyText } = useCopy({ source: textFromBinary });
+const decoded = computed(() => withDefaultOnError(() => binaryToText(inputBinary.value), undefined));
+const textFromBinary = computed(() => decoded.value ?? '');
+const rules = computed(() => [{
+  validator: () => decoded.value !== undefined,
+  message: t('tools.text-to-binary.binaryValidationMessage'),
+}]);
+const validation = useValidation({ source: inputBinary, rules, watch: [rules] });
+const { copy: copyText } = useCopy({ source: textFromBinary, text: () => t('common.copied') });
 </script>
 
 <template>
@@ -35,7 +34,7 @@ const { copy: copyText } = useCopy({ source: textFromBinary });
       test-id="text-to-binary-input"
     />
     <c-input-text
-      v-model:value="binaryFromText"
+      :value="binaryFromText"
       :label="$t('tools.text-to-binary.textToBinaryOutputLabel')"
       multiline
       raw-text
@@ -45,7 +44,7 @@ const { copy: copyText } = useCopy({ source: textFromBinary });
       test-id="text-to-binary-output"
     />
     <div mt-2 flex justify-center>
-      <c-button :disabled="!binaryFromText" @click="copyBinary()">
+      <c-button :disabled="!binaryFromText" :aria-disabled="!binaryFromText" @click="copyBinary()">
         {{ $t('tools.text-to-binary.copyBinary') }}
       </c-button>
     </div>
@@ -59,11 +58,11 @@ const { copy: copyText } = useCopy({ source: textFromBinary });
       :label="$t('tools.text-to-binary.binaryToTextInputLabel')"
       autosize
       raw-text
-      :validation-rules="inputBinaryValidationRules"
+      :validation="validation"
       test-id="binary-to-text-input"
     />
     <c-input-text
-      v-model:value="textFromBinary"
+      :value="textFromBinary"
       :label="$t('tools.text-to-binary.binaryToTextOutputLabel')"
       multiline
       raw-text
@@ -73,7 +72,7 @@ const { copy: copyText } = useCopy({ source: textFromBinary });
       test-id="binary-to-text-output"
     />
     <div mt-2 flex justify-center>
-      <c-button :disabled="!textFromBinary" @click="copyText()">
+      <c-button :disabled="!textFromBinary" :aria-disabled="!textFromBinary" @click="copyText()">
         {{ $t('tools.text-to-binary.copyText') }}
       </c-button>
     </div>

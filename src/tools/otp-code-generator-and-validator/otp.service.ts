@@ -22,19 +22,40 @@ function computeHMACSha1(message: string, key: string) {
   return HmacSHA1(enc.Hex.parse(message), enc.Hex.parse(base32toHex(key))).toString(enc.Hex);
 }
 
+// RFC 4648: trailing fill bits must be zero and never form another byte.
+export function parseSecret(input: string) {
+  const compact = input.replace(/\s/g, '');
+  if (!/^[a-z2-7]+=*$/i.test(compact)) {
+    return;
+  }
+  const key = compact.toUpperCase().replace(/=+$/, '');
+  if (compact.length !== key.length && compact.length !== Math.ceil(key.length / 8) * 8) {
+    return;
+  }
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let buffer = 0;
+  let count = 0;
+  let hex = '';
+  for (const char of key) {
+    buffer = (buffer << 5) | alphabet.indexOf(char);
+    count += 5;
+    if (count >= 8) {
+      count -= 8;
+      hex += (buffer >> count).toString(16).padStart(2, '0');
+      buffer &= (1 << count) - 1;
+    }
+  }
+  if (count < 5 && buffer === 0) {
+    return { key, hex };
+  }
+}
+
 function base32toHex(base32: string) {
-  const base32Chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-
-  const bits = base32
-    .toUpperCase() // Since base 32, we coerce lowercase to uppercase
-    .replace(/=+$/, '')
-    .split('')
-    .map(value => base32Chars.indexOf(value).toString(2).padStart(5, '0'))
-    .join('');
-
-  const hex = (bits.match(/.{1,8}/g) ?? []).map(chunk => Number.parseInt(chunk, 2).toString(16).padStart(2, '0')).join('');
-
-  return hex;
+  const result = parseSecret(base32);
+  if (!result) {
+    throw new Error('Invalid Base32');
+  }
+  return result.hex;
 }
 
 function generateHOTP({ key, counter = 0 }: { key: string; counter?: number }) {
@@ -136,5 +157,5 @@ function buildKeyUri({
 }
 
 function generateSecret() {
-  return createToken({ length: 16, alphabet: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567' });
+  return createToken({ length: 32, alphabet: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567' });
 }

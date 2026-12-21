@@ -1,12 +1,8 @@
 <script setup lang="ts">
-import { useThemeVars } from 'naive-ui';
-
 import InputCopyable from '../../components/InputCopyable.vue';
-import { computeChmodOctalRepresentation, computeChmodSymbolicRepresentation } from './chmod-calculator.service';
+import { computeChmodOctalRepresentation, computeChmodSymbolicRepresentation, parseChmod } from './chmod-calculator.service';
 
 import type { Group, Scope } from './chmod-calculator.types';
-
-const themeVars = useThemeVars();
 
 const { t } = useI18n();
 
@@ -17,18 +13,34 @@ const scopes = computed<{ scope: Scope; title: string }[]>(() => [
 ]);
 const groups: Group[] = ['owner', 'group', 'public'];
 
-const permissions = ref({
-  owner: { read: false, write: false, execute: false },
-  group: { read: false, write: false, execute: false },
-  public: { read: false, write: false, execute: false },
-});
+const input = ref('640');
+const permissions = computed(() => parseChmod(input.value));
+const symbolic = computed(() => permissions.value ? computeChmodSymbolicRepresentation({ permissions: permissions.value }) : '');
+const command = computed(() => permissions.value ? `chmod ${computeChmodOctalRepresentation({ permissions: permissions.value })} ./example.txt` : '');
 
-const octal = computed(() => computeChmodOctalRepresentation({ permissions: permissions.value }));
-const symbolic = computed(() => computeChmodSymbolicRepresentation({ permissions: permissions.value }));
+function setPermission(group: Group, scope: Scope, checked: boolean) {
+  const next = parseChmod(input.value.trim() || '000');
+  if (next) {
+    next[group][scope] = checked;
+    input.value = computeChmodOctalRepresentation({ permissions: next });
+  }
+}
 </script>
 
 <template>
   <div>
+    <c-input-text
+      v-model:value="input"
+      :label="t('tools.chmod-calculator.mode')"
+      :placeholder="t('tools.chmod-calculator.placeholder')"
+      test-id="mode"
+      clearable
+      raw-text
+      mb-3
+    />
+    <n-alert v-if="input.trim() && !permissions" type="error" mb-3>
+      {{ t('tools.chmod-calculator.invalid') }}
+    </n-alert>
     <n-table :bordered="false" :bottom-bordered="false" single-column class="permission-table">
       <thead>
         <tr>
@@ -50,32 +62,24 @@ const symbolic = computed(() => computeChmodSymbolicRepresentation({ permissions
             {{ title }}
           </td>
           <td v-for="group of groups" :key="group" class="text-center">
-            <!-- <n-switch v-model:value="permissions[group][scope]" /> -->
-            <n-checkbox v-model:checked="permissions[group][scope]" size="large" />
+            <n-checkbox
+              :checked="permissions?.[group][scope] ?? false"
+              :disabled="!permissions && !!input.trim()"
+              :aria-label="`${t(`tools.chmod-calculator.groups.${group}`)} ${title}`"
+              size="large"
+              @update:checked="(checked: boolean) => setPermission(group, scope, checked)"
+            />
           </td>
         </tr>
       </tbody>
     </n-table>
 
-    <div class="octal-result">
-      {{ octal }}
-    </div>
-    <div class="octal-result">
-      {{ symbolic }}
-    </div>
-
-    <InputCopyable :value="`chmod ${octal} path`" readonly />
+    <InputCopyable :value="symbolic" :label="t('tools.chmod-calculator.symbolic')" :copy-disabled="!permissions" placeholder="—" readonly my-4 />
+    <InputCopyable :value="command" :label="t('tools.chmod-calculator.command')" :copy-disabled="!permissions" placeholder="—" readonly />
   </div>
 </template>
 
 <style lang="less" scoped>
-.octal-result {
-  text-align: center;
-  font-size: 50px;
-  font-family: monospace;
-  color: v-bind('themeVars.primaryColor');
-  margin: 20px 0;
-}
 .permission-table {
   td,
   th {

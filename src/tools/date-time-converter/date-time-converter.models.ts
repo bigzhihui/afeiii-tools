@@ -9,6 +9,7 @@ export {
   isTimestamp,
   isUTCDateString,
   isMongoObjectId,
+  dateToObjectId,
   dateToExcelFormat,
   excelFormatToDate,
   isExcelFormat,
@@ -33,9 +34,12 @@ function createRegexMatcher(regex: RegExp) {
 const isISO8601DateTimeString = createRegexMatcher(ISO8601_REGEX);
 const isISO9075DateString = createRegexMatcher(ISO9075_REGEX);
 const isRFC3339DateString = createRegexMatcher(RFC3339_REGEX);
-const isRFC7231DateString = createRegexMatcher(RFC7231_REGEX);
-const isUnixTimestamp = createRegexMatcher(/^[0-9]{1,10}$/);
-const isTimestamp = createRegexMatcher(/^[0-9]{1,13}$/);
+// Date parsing alone normalizes impossible dates and ignores incorrect weekdays.
+function isRFC7231DateString(date?: string) {
+  return !!date && RFC7231_REGEX.test(date) && isUTCDateString(date);
+}
+const isUnixTimestamp = createRegexMatcher(/^-?[0-9]{1,10}$/);
+const isTimestamp = createRegexMatcher(/^-?[0-9]{1,13}$/);
 const isMongoObjectId = createRegexMatcher(/^[0-9a-fA-F]{24}$/);
 
 const isExcelFormat = createRegexMatcher(EXCEL_FORMAT_REGEX);
@@ -53,10 +57,18 @@ function isUTCDateString(date?: string) {
   }
 }
 
+function dateToObjectId(date: Date) {
+  const seconds = Math.floor(date.getTime() / 1000);
+  if (!Number.isFinite(seconds) || seconds < 0 || seconds > 0xFFFFFFFF) {
+    return '';
+  }
+  return seconds.toString(16).padStart(8, '0').padEnd(24, '0');
+}
+
 function dateToExcelFormat(date: Date) {
   return String(((date.getTime()) / (1000 * 60 * 60 * 24)) + 25569);
 }
 
 function excelFormatToDate(excelFormat: string | number) {
-  return new Date((Number(excelFormat) - 25569) * 86400 * 1000);
+  return new Date(Math.round((Number(excelFormat) - 25569) * 86400000));
 }

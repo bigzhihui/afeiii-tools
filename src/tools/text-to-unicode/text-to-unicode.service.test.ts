@@ -10,6 +10,20 @@ describe('text-to-unicode', () => {
     });
   });
 
+  it('uses a single decimal reference per code point and handles legacy pairs', () => {
+    expect(convertTextToUnicode('中🙂')).toBe('&#20013;&#128578;');
+    expect(convertUnicodeToText('&#20013;&#x1F642;')).toBe('中🙂');
+    expect(convertUnicodeToText('&#55357;&#56898;')).toBe('🙂');
+    expect(convertUnicodeToText('ID: &#X41;')).toBe('ID: A');
+    expect(convertUnicodeToText(convertTextToUnicode(' 👩‍💻\n'))).toBe(' 👩‍💻\n');
+  });
+
+  it('rejects broken references, out-of-range values and unpaired surrogates', () => {
+    for (const input of ['&#123', '&#xZZ;', '&#1114112;', '&#xD800;', '&#56898;']) {
+      expect(() => convertUnicodeToText(input)).toThrow();
+    }
+  });
+
   describe('convertUnicodeToText', () => {
     it('an unicode string is converted to its text representation', () => {
       expect(convertUnicodeToText('&#65;')).toBe('A');

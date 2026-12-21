@@ -21,23 +21,20 @@ export type PdfReadResult =
 // Reads just enough of a file to know whether it can be processed and how many
 // pages it has, so problems surface when a file is added, not later on.
 export async function inspectPdf(bytes: ArrayBuffer | Uint8Array): Promise<PdfReadResult> {
-  let document: PDFDocument;
-
   try {
     // Load with encryption ignored and ask the document directly. pdf-lib is
     // compiled to ES5, where its EncryptedPDFError subclass loses its
     // prototype, so `instanceof` on the thrown error is always false.
-    document = await PDFDocument.load(bytes, { ignoreEncryption: true });
+    const document = await PDFDocument.load(bytes, { ignoreEncryption: true });
+    if (document.isEncrypted) {
+      return { ok: false, reason: 'encrypted' };
+    }
+    const pageCount = document.getPageCount();
+    return pageCount > 0 ? { ok: true, pageCount } : { ok: false, reason: 'invalid' };
   }
   catch {
     return { ok: false, reason: 'invalid' };
   }
-
-  if (document.isEncrypted) {
-    return { ok: false, reason: 'encrypted' };
-  }
-
-  return { ok: true, pageCount: document.getPageCount() };
 }
 
 export function downloadPdf(bytes: Uint8Array, filename: string) {

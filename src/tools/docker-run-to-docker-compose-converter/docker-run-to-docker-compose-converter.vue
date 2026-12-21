@@ -1,88 +1,33 @@
 <script setup lang="ts">
-import { MessageType, composerize } from 'composerize-ts';
-import { withDefaultOnError } from '@/utils/defaults';
+import { convertRun } from './docker-run-to-docker-compose-converter.service';
 import { useDownloadFileFromBase64 } from '@/composable/downloadBase64';
 import { textToBase64 } from '@/utils/base64';
 import TextareaCopyable from '@/components/TextareaCopyable.vue';
 
-const dockerRun = ref(
-  'docker run -p 80:80 -v /var/run/docker.sock:/tmp/docker.sock:ro --restart always --log-opt max-size=1g nginx',
-);
-
-const conversionResult = computed(() =>
-  withDefaultOnError(() => composerize(dockerRun.value.trim()), { yaml: '', messages: [] }),
-);
-const dockerCompose = computed(() => conversionResult.value.yaml);
-const notImplemented = computed(() =>
-  conversionResult.value.messages.filter(msg => msg.type === MessageType.notImplemented).map(msg => msg.value),
-);
-const notComposable = computed(() =>
-  conversionResult.value.messages.filter(msg => msg.type === MessageType.notTranslatable).map(msg => msg.value),
-);
-const errors = computed(() =>
-  conversionResult.value.messages
-    .filter(msg => msg.type === MessageType.errorDuringConversion)
-    .map(msg => msg.value),
-);
-const dockerComposeBase64 = computed(() => `data:application/yaml;base64,${textToBase64(dockerCompose.value)}`);
-const { download } = useDownloadFileFromBase64({ source: dockerComposeBase64, filename: 'docker-compose.yml' });
+const dockerRun = ref('docker run --name docs -p 8080:80 nginx:alpine');
+const result = computed(() => convertRun(dockerRun.value));
+const source = computed(() => result.value.yaml ? `data:application/yaml;base64,${textToBase64(result.value.yaml)}` : '');
+const { download } = useDownloadFileFromBase64({ source, filename: 'docker-compose.yml' });
 </script>
 
 <template>
-  <div>
+  <div flex flex-col gap-4>
     <c-input-text
-      v-model:value="dockerRun"
+      v-model:value="dockerRun" test-id="command" raw-text clearable multiline monospace rows="4"
       :label="$t('tools.docker-run-to-docker-compose-converter.inputLabel')"
-      style="font-family: monospace"
-      multiline
-      raw-text
-      monospace
       :placeholder="$t('tools.docker-run-to-docker-compose-converter.inputPlaceholder')"
-      rows="3"
     />
-
-    <n-divider />
-
-    <TextareaCopyable :value="dockerCompose" language="yaml" />
-
-    <div mt-5 flex justify-center>
-      <c-button :disabled="dockerCompose === ''" secondary @click="download">
+    <div v-if="!result.yaml" role="status">
+      {{ $t('tools.docker-run-to-docker-compose-converter.invalid') }}
+    </div>
+    <div v-if="result.warnings.length" role="status">
+      {{ $t('tools.docker-run-to-docker-compose-converter.warning') }} {{ result.warnings.join(', ') }}
+    </div>
+    <TextareaCopyable v-if="result.yaml" :value="result.yaml" language="yaml" />
+    <div flex justify-center>
+      <c-button data-test-id="download" :disabled="!result.yaml" :aria-disabled="!result.yaml" @click="download()">
         {{ $t('tools.docker-run-to-docker-compose-converter.downloadButton') }}
       </c-button>
-    </div>
-
-    <div v-if="notComposable.length > 0">
-      <n-alert :title="$t('tools.docker-run-to-docker-compose-converter.notComposableTitle')" type="info" mt-5>
-        <ul>
-          <li v-for="(message, index) of notComposable" :key="index">
-            {{ message }}
-          </li>
-        </ul>
-      </n-alert>
-    </div>
-
-    <div v-if="notImplemented.length > 0">
-      <n-alert
-        :title="$t('tools.docker-run-to-docker-compose-converter.notImplementedTitle')"
-        type="warning"
-        mt-5
-      >
-        <ul>
-          <li v-for="(message, index) of notImplemented" :key="index">
-            {{ message }}
-          </li>
-        </ul>
-      </n-alert>
-    </div>
-
-    <div v-if="errors.length > 0">
-      <n-alert :title="$t('tools.docker-run-to-docker-compose-converter.errorsTitle')" type="error" mt-5>
-        <ul>
-          <li v-for="(message, index) of errors" :key="index">
-            {{ message }}
-          </li>
-        </ul>
-      </n-alert>
     </div>
   </div>
 </template>

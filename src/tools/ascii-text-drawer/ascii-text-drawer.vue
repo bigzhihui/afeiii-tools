@@ -1,43 +1,17 @@
 <script setup lang="ts">
 import figlet from 'figlet';
-import TextareaCopyable from '@/components/TextareaCopyable.vue';
+import { renderArt } from './ascii-text-drawer.service';
+import { useCopy } from '@/composable/copy';
 
+const { t } = useI18n();
 const input = ref('Ascii ART');
 const font = useStorage('ascii-text-drawer:font', 'Standard');
-const width = useStorage('ascii-text-drawer:width', 80);
-const output = ref('');
-const errored = ref(false);
-const processing = ref(false);
+const width = useStorage('ascii-text-drawer:width', '80');
+const state = ref<'loading' | 'failed' | 'ready'>('loading');
+const retry = ref(0);
 
-// Fonts are served from this site, not a third-party CDN: unpkg.com omits CORS
-// headers and is not always reachable, which left the tool permanently errored.
+// Keep all FIGlet font requests on the same origin.
 figlet.defaults({ fontPath: `${import.meta.env.BASE_URL.replace(/\/$/, '')}/figlet-fonts` });
-
-watchEffect(async () => {
-  processing.value = true;
-  try {
-    const options: figlet.Options = {
-      font: font.value as figlet.Fonts,
-      width: width.value,
-      whitespaceBreak: true,
-    };
-    output.value = await (new Promise<string>((resolve, reject) =>
-      figlet.text(input.value, options,
-        (err, text) => {
-          if (err) {
-            reject(err);
-            return;
-          }
-
-          resolve(text ?? '');
-        })));
-    errored.value = false;
-  }
-  catch (e: any) {
-    errored.value = true;
-  }
-  processing.value = false;
-});
 
 const fonts = [
   '1Row', '3-D', '3D Diagonal', '3D-ASCII', '3x5', '4Max', '5 Line Oblique', 'Acrobatic', 'Alligator',
@@ -74,62 +48,83 @@ const fonts = [
   'Tinker-Toy', 'Tombstone', 'Train', 'Trek', 'Tsalagi', 'Tubular', 'Twisted', 'Two Point', 'Univers',
   'USA Flag', 'Varsity', 'Wavy', 'Weird', 'Wet Letter', 'Whimsy', 'Wow',
 ];
+
+const options = fonts.map(value => ({ label: value, value }));
+if (!fonts.includes(font.value)) {
+  font.value = 'Standard';
+}
+
+// Load once per selection. A slow response from a previous font must not replace the active one.
+watch([font, retry], ([selected], _, onCleanup) => {
+  let current = true;
+  onCleanup(() => {
+    current = false;
+  });
+  state.value = 'loading';
+  if (!fonts.includes(selected)) {
+    state.value = 'failed';
+    return;
+  }
+  figlet.loadFont(selected as figlet.Fonts, (error) => {
+    if (current) {
+      state.value = error ? 'failed' : 'ready';
+    }
+  });
+}, { immediate: true });
+
+const result = computed(() => state.value === 'ready'
+  ? renderArt(input.value, font.value as figlet.Fonts, width.value)
+  : { output: '', notice: state.value });
+const { copy } = useCopy({ source: () => result.value.output, text: () => t('common.copied') });
 </script>
 
 <template>
-  <c-card style="max-width: 600px;">
+  <div flex flex-col gap-4>
     <c-input-text
-      v-model:value="input"
-      :label="$t('tools.ascii-text-drawer.inputLabel')"
-      :placeholder="$t('tools.ascii-text-drawer.inputPlaceholder')"
-      raw-text
-      multiline
-      rows="4"
+      v-model:value="input" :label="t('tools.ascii-text-drawer.inputLabel')"
+      :placeholder="t('tools.ascii-text-drawer.inputPlaceholder')" raw-text clearable multiline rows="2"
     />
-
-    <n-divider />
-
-    <n-grid cols="4" x-gap="12" w-full>
-      <n-gi span="2">
-        <c-select
-          v-model:value="font"
-          label-position="top"
-          :label="$t('tools.ascii-text-drawer.fontLabel')"
-          :options="fonts"
-          searchable="true"
-          :placeholder="$t('tools.ascii-text-drawer.selectFont')"
+    <div grid gap-3 sm:grid-cols-2>
+      <div min-w-0>
+        <div mb-1>
+          {{ t('tools.ascii-text-drawer.fontLabel') }}
+        </div>
+        <n-select
+          v-model:value="font" filterable :options="options" :placeholder="t('tools.ascii-text-drawer.selectFont')"
+          :input-props="{ 'aria-label': t('tools.ascii-text-drawer.fontLabel') }"
         />
-      </n-gi>
-      <n-gi span="2">
-        <n-form-item :label="$t('tools.ascii-text-drawer.widthLabel')" label-placement="top" label-width="100" :show-feedback="false">
-          <n-input-number
-            v-model:value="width"
-            min="0"
-            max="10000"
-            w-full
-            :placeholder="$t('tools.ascii-text-drawer.widthPlaceholder')"
-          />
-        </n-form-item>
-      </n-gi>
-    </n-grid>
-
-    <n-divider />
-
-    <div v-if="processing" flex items-center justify-center>
-      <n-spin size="medium" />
-      <span class="ml-2">{{ $t('tools.ascii-text-drawer.loadingFont') }}</span>
-    </div>
-
-    <c-alert v-if="errored" mt-1 text-center type="error">
-      {{ $t('tools.ascii-text-drawer.errorText') }}
-    </c-alert>
-
-    <n-form-item v-if="!processing && !errored" :label="$t('tools.ascii-text-drawer.outputLabel')">
-      <TextareaCopyable
-        :value="output"
-        mb-1 mt-1
-        copy-placement="outside"
+      </div>
+      <c-input-text
+        v-model:value="width" test-id="width" :label="t('tools.ascii-text-drawer.widthLabel')" placeholder="80" raw-text
       />
-    </n-form-item>
-  </c-card>
+    </div>
+    <div v-if="result.notice" role="status">
+      {{ t(`tools.ascii-text-drawer.${result.notice}`) }}
+      <c-button v-if="state === 'failed'" size="small" @click="retry++">
+        {{ t('tools.ascii-text-drawer.retry') }}
+      </c-button>
+    </div>
+    <c-card v-if="result.output" :title="t('tools.ascii-text-drawer.outputLabel')" class="art">
+      <pre tabindex="0" :aria-label="t('tools.ascii-text-drawer.outputLabel')">{{ result.output }}</pre>
+    </c-card>
+    <div flex justify-center>
+      <c-button data-test-id="copy" :disabled="!result.output" :aria-disabled="!result.output" @click="copy()">
+        {{ t('common.copy') }}
+      </c-button>
+    </div>
+  </div>
 </template>
+
+<style scoped>
+.art {
+  min-width: 0;
+}
+
+pre {
+  margin: 0;
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre;
+  font: 14px/1.1 monospace;
+}
+</style>

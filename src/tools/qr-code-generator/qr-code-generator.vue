@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { QRCodeErrorCorrectionLevel } from 'qrcode';
 import { useQRCode } from './useQRCode';
+import examples from '@/tool-examples.json';
 import { useDownloadFileFromBase64 } from '@/composable/downloadBase64';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const foreground = ref('#000000ff');
 const background = ref('#ffffffff');
@@ -16,8 +17,8 @@ const errorCorrectionLevelOptions = computed(() => [
   { label: t('tools.qrcode-generator.errorLevels.high'), value: 'high' },
 ]);
 
-const text = ref('https://it-tools.tech');
-const { qrcode } = useQRCode({
+const text = ref(examples['qrcode-generator'][0]);
+const { qrcode, failed } = useQRCode({
   text,
   color: {
     background,
@@ -32,45 +33,47 @@ const { download } = useDownloadFileFromBase64({ source: qrcode, filename: 'qr-c
 
 <template>
   <c-card>
-    <n-grid x-gap="12" y-gap="12" cols="1 600:3">
-      <n-gi span="2">
-        <c-input-text
-          v-model:value="text"
-          label-position="left"
-          label-width="150px"
-          label-align="right"
-          :label="t('tools.qrcode-generator.text')"
-          multiline
-          rows="1"
-          autosize
-          :placeholder="t('tools.qrcode-generator.textPlaceholder')"
-          mb-6
+    <c-input-text
+      v-model:value="text"
+      :label="t('tools.qrcode-generator.text')"
+      multiline
+      raw-text
+      rows="2"
+      autosize
+      :placeholder="t('tools.qrcode-generator.textPlaceholder')"
+      mb-4
+    />
+    <div class="qr-layout">
+      <n-form :key="locale">
+        <n-form-item :label="t('tools.qrcode-generator.foregroundColor')">
+          <n-color-picker v-model:value="foreground" :modes="['hex']" />
+        </n-form-item>
+        <n-form-item :label="t('tools.qrcode-generator.backgroundColor')">
+          <n-color-picker v-model:value="background" :modes="['hex']" />
+        </n-form-item>
+        <c-select
+          v-model:value="errorCorrectionLevel"
+          :label="t('tools.qrcode-generator.errorResistance')"
+          :options="errorCorrectionLevelOptions"
         />
-        <n-form label-width="150" label-placement="left">
-          <n-form-item :label="t('tools.qrcode-generator.foregroundColor')">
-            <n-color-picker v-model:value="foreground" :modes="['hex']" />
-          </n-form-item>
-          <n-form-item :label="t('tools.qrcode-generator.backgroundColor')">
-            <n-color-picker v-model:value="background" :modes="['hex']" />
-          </n-form-item>
-          <c-select
-            v-model:value="errorCorrectionLevel"
-            :label="t('tools.qrcode-generator.errorResistance')"
-            label-position="left"
-            label-width="150px"
-            label-align="right"
-            :options="errorCorrectionLevelOptions"
-          />
-        </n-form>
-      </n-gi>
-      <n-gi>
-        <div flex flex-col items-center gap-3>
-          <n-image :src="qrcode" width="200" />
-          <c-button @click="download">
-            {{ t('tools.qrcode-generator.download') }}
-          </c-button>
-        </div>
-      </n-gi>
-    </n-grid>
+      </n-form>
+      <div flex flex-col items-center gap-3>
+        <n-image v-if="qrcode" :src="qrcode" :alt="t('tools.qrcode-generator.preview')" width="200" />
+        <p v-else-if="failed" role="alert">
+          {{ t('tools.qrcode-generator.failed') }}
+        </p>
+        <c-button :disabled="!qrcode" :aria-disabled="!qrcode" @click="download">
+          {{ t('tools.qrcode-generator.download') }}
+        </c-button>
+      </div>
+    </div>
   </c-card>
 </template>
+
+<style scoped>
+.qr-layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 20px;
+}
+</style>

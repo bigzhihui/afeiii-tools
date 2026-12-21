@@ -1,13 +1,3 @@
-<script setup lang="ts">
-import { useHead } from '@vueuse/head';
-
-const { t } = useI18n();
-
-useHead(computed(() => ({
-  title: `${t('404.notFound')} - ${t('brand.name')}`,
-})));
-</script>
-
 <template>
   <div mt-20 flex flex-col items-center>
     <span text-90px lh-1 op-50>

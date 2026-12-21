@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import JSON5 from 'json5';
+import { isNotThrowing } from '@/utils/boolean';
+import { parseJson, stringifyJson } from '@/utils/json-integers';
 import type { UseValidationRule } from '@/composable/validation';
 import { withDefaultOnError } from '@/utils/defaults';
 
 const { t } = useI18n();
 
 const defaultValue = '{\n\t"hello": [\n\t\t"world"\n\t]\n}';
-const transformer = (value: string) => withDefaultOnError(() => JSON.stringify(JSON5.parse(value), null, 0), '');
+const transformer = (value: string) => withDefaultOnError(() => stringifyJson(parseJson(value)), '');
 
 const rules = computed<UseValidationRule<string>[]>(() => [
   {
-    validator: (v: string) => v === '' || JSON5.parse(v),
+    validator: (v: string) => v === '' || isNotThrowing(() => parseJson(v)),
     message: t('tools.json-minify.invalidJson'),
   },
 ]);

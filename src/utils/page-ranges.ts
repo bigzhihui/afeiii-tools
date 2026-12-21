@@ -12,7 +12,8 @@ export function parsePageRanges(input: string, pageCount: number): PageRangeResu
     .replace(/[０-９]/g, digit => String.fromCharCode(digit.charCodeAt(0) - 0xFEE0))
     .replace(/[，、;；]/g, ',')
     .replace(/[－—–~～]/g, '-')
-    .replace(/\s+/g, '');
+    .trim()
+    .replace(/\s*([,-])\s*/g, '$1');
 
   if (normalized === '') {
     return { ok: false, error: 'empty' };

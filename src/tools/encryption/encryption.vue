@@ -1,82 +1,97 @@
 <script setup lang="ts">
-import { AES, RC4, Rabbit, TripleDES, enc } from 'crypto-js';
-import { computedCatch } from '@/composable/computed/catchedComputed';
+import { type Cipher, algorithms, transformText } from './encryption.service';
+import { useCopy } from '@/composable/copy';
 
 const { t } = useI18n();
+const { copy } = useCopy({ text: () => t('common.copied') });
+function newForm() {
+  return { input: '', password: '', algorithm: 'AES' as Cipher, result: '', failed: false };
+}
+const forms = reactive({ encrypt: newForm(), decrypt: newForm() });
 
-const algos = { AES, TripleDES, Rabbit, RC4 };
+for (const form of Object.values(forms)) {
+  watch(() => [form.input, form.password, form.algorithm], () => {
+    form.result = '';
+    form.failed = false;
+  });
+}
 
-const cypherInput = ref('Lorem ipsum dolor sit amet');
-const cypherAlgo = ref<keyof typeof algos>('AES');
-const cypherSecret = ref('my secret key');
-const cypherOutput = computed(() => algos[cypherAlgo.value].encrypt(cypherInput.value, cypherSecret.value).toString());
+function run(mode: keyof typeof forms) {
+  const form = forms[mode];
+  try {
+    form.result = transformText(mode === 'decrypt', form.input, form.password, form.algorithm);
+  }
+  catch {
+    form.result = '';
+  }
+  form.failed = !form.result;
+}
 
-const decryptInput = ref('U2FsdGVkX1/EC3+6P5dbbkZ3e1kQ5o2yzuU0NHTjmrKnLBEwreV489Kr0DIB+uBs');
-const decryptAlgo = ref<keyof typeof algos>('AES');
-const decryptSecret = ref('my secret key');
-const [decryptOutput, decryptError] = computedCatch(() => algos[decryptAlgo.value].decrypt(decryptInput.value, decryptSecret.value).toString(enc.Utf8), {
-  defaultValue: '',
-  defaultErrorMessage: computed(() => t('tools.encryption.unableToDecrypt')) as any,
-});
+function clear() {
+  Object.assign(forms.encrypt, newForm());
+  Object.assign(forms.decrypt, newForm());
+}
 </script>
 
 <template>
-  <c-card :title="t('tools.encryption.encryptTitle')">
-    <div flex gap-3>
-      <c-input-text
-        v-model:value="cypherInput"
-        :label="t('tools.encryption.yourText')"
-        :placeholder="t('tools.encryption.textPlaceholder')"
-        rows="4"
-        multiline raw-text monospace autosize flex-1
-      />
-      <div flex flex-1 flex-col gap-2>
-        <c-input-text v-model:value="cypherSecret" :label="t('tools.encryption.secretKey')" clearable raw-text />
-
-        <c-select
-          v-model:value="cypherAlgo"
-          :label="t('tools.encryption.algorithm')"
-          :options="Object.keys(algos).map((label) => ({ label, value: label }))"
+  <div min-w-0 w-full flex flex-col gap-3>
+    <div flex flex-wrap items-center justify-between gap-2>
+      <span>{{ t('tools.encryption.note') }}</span>
+      <c-button data-test-id="clear" @click="clear">
+        {{ t('common.clear') }}
+      </c-button>
+    </div>
+    <c-card v-for="(form, mode) in forms" :key="mode" :title="t(`tools.encryption.${mode}Title`)">
+      <div flex flex-col gap-3>
+        <c-input-text
+          v-model:value="form.input" :test-id="`${mode}-input`" raw-text multiline rows="3" monospace
+          :label="mode === 'encrypt' ? t('tools.encryption.yourText') : t('tools.encryption.encryptedText')"
+          :placeholder="mode === 'encrypt' ? t('tools.encryption.textPlaceholder') : t('tools.encryption.encryptedPlaceholder')"
+        />
+        <div flex flex-wrap items-end gap-3>
+          <c-input-text
+            v-model:value="form.password" :test-id="`${mode}-password`" type="password" autocomplete="new-password" raw-text
+            :label="t('tools.encryption.secretKey')" :placeholder="t('tools.encryption.passPlaceholder')" style="flex: 1 1 180px; min-width: 0"
+          />
+          <label>
+            {{ t('tools.encryption.algorithm') }}
+            <select v-model="form.algorithm" :data-test-id="`${mode}-algo`">
+              <option v-for="name in algorithms" :key="name">{{ name }}</option>
+            </select>
+          </label>
+        </div>
+        <div flex flex-wrap justify-center gap-2>
+          <c-button
+            :data-test-id="mode" :disabled="!form.input || !form.password" :aria-disabled="!form.input || !form.password"
+            @click="run(mode)"
+          >
+            {{ t(`tools.encryption.${mode}`) }}
+          </c-button>
+          <c-button v-if="form.result" :data-test-id="`${mode}-copy`" @click="copy(form.result)">
+            {{ t('common.copy') }}
+          </c-button>
+        </div>
+        <c-alert v-if="form.failed" role="alert">
+          {{ mode === 'decrypt' ? t('tools.encryption.unableToDecrypt') : t('tools.encryption.unableToEncrypt') }}
+        </c-alert>
+        <c-input-text
+          v-if="form.result" :test-id="`${mode}-output`" :value="form.result" readonly multiline raw-text rows="3" monospace
+          :label="mode === 'encrypt' ? t('tools.encryption.textEncrypted') : t('tools.encryption.decryptedText')"
         />
       </div>
-    </div>
-    <c-input-text
-      :label="t('tools.encryption.textEncrypted')"
-      :value="cypherOutput"
-      rows="3"
-      :placeholder="t('tools.encryption.encryptedPlaceholder')"
-      multiline monospace readonly autosize mt-5
-    />
-  </c-card>
-  <c-card :title="t('tools.encryption.decryptTitle')">
-    <div flex gap-3>
-      <c-input-text
-        v-model:value="decryptInput"
-        :label="t('tools.encryption.encryptedText')"
-        :placeholder="t('tools.encryption.textPlaceholder')"
-        rows="4"
-        multiline raw-text monospace autosize flex-1
-      />
-      <div flex flex-1 flex-col gap-2>
-        <c-input-text v-model:value="decryptSecret" :label="t('tools.encryption.secretKey')" clearable raw-text />
-
-        <c-select
-          v-model:value="decryptAlgo"
-          :label="t('tools.encryption.algorithm')"
-          :options="Object.keys(algos).map((label) => ({ label, value: label }))"
-        />
-      </div>
-    </div>
-    <c-alert v-if="decryptError" type="error" mt-12 :title="t('tools.encryption.decryptErrorTitle')">
-      {{ decryptError }}
-    </c-alert>
-    <c-input-text
-      v-else
-      :label="t('tools.encryption.decryptedText')"
-      :value="decryptOutput"
-      :placeholder="t('tools.encryption.encryptedPlaceholder')"
-      rows="3"
-      multiline monospace readonly autosize mt-5
-    />
-  </c-card>
+    </c-card>
+  </div>
 </template>
+
+<style scoped>
+select {
+  display: block;
+  margin-top: 4px;
+  background: transparent;
+  color: inherit;
+  padding: 8px;
+  border: 1px solid #8888;
+  border-radius: 6px;
+}
+option { color: CanvasText; background: Canvas; }
+</style>

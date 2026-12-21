@@ -1,48 +1,44 @@
 <script setup lang="ts">
-import { formatXml, isValidXML } from './xml-formatter.service';
-import type { UseValidationRule } from '@/composable/validation';
+import { formatXml } from './xml-formatter.service';
+import examples from '@/tool-examples.json';
 
 const { t } = useI18n();
-
-const defaultValue = '<hello><world>foo</world><world>bar</world></hello>';
 const indentSize = useStorage('xml-formatter:indent-size', 2);
 const collapseContent = useStorage('xml-formatter:collapse-content', true);
 
 function transformer(value: string) {
   return formatXml(value, {
-    indentation: ' '.repeat(indentSize.value),
+    indentation: ' '.repeat(indentSize.value ?? 2),
     collapseContent: collapseContent.value,
     lineSeparator: '\n',
   });
 }
-
-const rules = computed<UseValidationRule<string>[]>(() => [
-  {
-    validator: isValidXML,
-    message: t('tools.xml-formatter.invalidXml'),
-  },
-]);
 </script>
 
 <template>
-  <div important:flex-full important:flex-shrink-0 important:flex-grow-0>
-    <div flex justify-center>
-      <n-form-item :label="$t('tools.xml-formatter.collapseContent')" label-placement="left">
-        <n-switch v-model:value="collapseContent" />
-      </n-form-item>
-      <n-form-item :label="$t('tools.xml-formatter.indentSize')" label-placement="left" label-width="120" :show-feedback="false">
-        <n-input-number v-model:value="indentSize" min="0" max="10" w-100px />
-      </n-form-item>
-    </div>
+  <div flex flex-wrap items-center justify-center gap-x-5 gap-y-2>
+    <n-form-item :label="t('tools.xml-formatter.collapseContent')" label-placement="left" :show-feedback="false">
+      <n-switch v-model:value="collapseContent" :aria-label="t('tools.xml-formatter.collapseContent')" />
+    </n-form-item>
+    <n-form-item :label="t('tools.xml-formatter.indentSize')" label-placement="left" :show-feedback="false">
+      <n-input-number v-model:value="indentSize" :min="0" :max="10" :precision="0" :placeholder="t('tools.xml-formatter.indentSize')" w-100px>
+        <template #add-icon>
+          <icon-mdi-plus role="img" :aria-label="t('common.increase')" />
+        </template>
+        <template #minus-icon>
+          <icon-mdi-minus role="img" :aria-label="t('common.decrease')" />
+        </template>
+      </n-input-number>
+    </n-form-item>
   </div>
 
   <format-transformer
-    :input-label="$t('tools.xml-formatter.inputLabel')"
-    :input-placeholder="$t('tools.xml-formatter.inputPlaceholder')"
-    :output-label="$t('tools.xml-formatter.outputLabel')"
+    :input-label="t('tools.xml-formatter.inputLabel')"
+    :input-placeholder="t('tools.xml-formatter.inputPlaceholder')"
+    :input-error="t('tools.xml-formatter.invalidXml')"
+    :output-label="t('tools.xml-formatter.outputLabel')"
     output-language="xml"
-    :input-validation-rules="rules"
     :transformer="transformer"
-    :input-default="defaultValue"
+    :input-default="examples['xml-formatter'][0]"
   />
 </template>

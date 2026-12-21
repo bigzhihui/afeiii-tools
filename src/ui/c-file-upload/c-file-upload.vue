@@ -29,9 +29,10 @@ function triggerFileInput() {
 }
 
 function handleFileInput(event: Event) {
-  const files = (event.target as HTMLInputElement).files;
-
-  handleUpload(files);
+  const input = event.target as HTMLInputElement;
+  handleUpload(input.files);
+  // Selecting the same file after removing it or fixing a read error must fire change again.
+  input.value = '';
 }
 
 function handleDrop(event: DragEvent) {

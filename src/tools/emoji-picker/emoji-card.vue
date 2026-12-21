@@ -1,50 +1,43 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n';
 import type { EmojiInfo } from './emoji.types';
 import { useCopy } from '@/composable/copy';
 
-const props = (defineProps<{ emojiInfo: EmojiInfo }>());
-const { emojiInfo } = toRefs(props);
-
+defineProps<{ emojiInfo: EmojiInfo }>();
 const { t } = useI18n();
-const { copy } = useCopy();
+const { copy } = useCopy({ text: () => t('common.copied') });
 </script>
 
 <template>
-  <c-card flex items-center gap-3 important:py-8px important:pl-10px important:pr-5px>
-    <div
-      cursor-pointer
-      text-30px
-      @click="copy(emojiInfo.emoji, { notificationMessage: t('tools.emoji-picker.emojiCopied', [emojiInfo.emoji]) })"
-    >
-      {{ emojiInfo.emoji }}
-    </div>
-
-    <div min-w-0 flex-1>
-      <div truncate font-bold>
-        {{ emojiInfo.title }}
-      </div>
-
-      <div flex gap-2 text-xs font-mono op-70>
-        <span
-          v-if="emojiInfo.codePoints"
-          cursor-pointer
-          transition
-          hover:text-primary
-          @click="copy(emojiInfo.codePoints, { notificationMessage: t('tools.emoji-picker.codePointsCopied', [emojiInfo.codePoints]) })"
-        >
-          {{ emojiInfo.codePoints }}
-        </span>
-        <span
-          cursor-pointer
-          truncate
-          transition
-          hover:text-primary
-          @click="copy(emojiInfo.unicode, { notificationMessage: t('tools.emoji-picker.unicodeCopied', [emojiInfo.unicode]) })"
-        >
-          {{ emojiInfo.unicode }}
-        </span>
-      </div>
-    </div>
+  <c-card min-w-0 important:p-3>
+    <button type="button" data-test-id="emoji" :aria-label="`${t('common.copy')} ${emojiInfo.title}`" @click="copy(emojiInfo.emoji)">
+      <span text-2xl>{{ emojiInfo.emoji }}</span> {{ emojiInfo.title }}
+    </button>
+    <button v-if="emojiInfo.codePoints" type="button" data-test-id="points" @click="copy(emojiInfo.codePoints)">
+      {{ emojiInfo.codePoints }}
+    </button>
+    <button type="button" data-test-id="unicode" @click="copy(emojiInfo.unicode)">
+      {{ emojiInfo.unicode }}
+    </button>
   </c-card>
 </template>
+
+<style scoped>
+button {
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  color: inherit;
+  text-align: left;
+  display: block;
+  width: 100%;
+  overflow-wrap: anywhere;
+  font: inherit;
+  cursor: pointer;
+}
+button + button {
+  font: 12px/1.5 monospace;
+}
+button:hover {
+  text-decoration: underline;
+}
+</style>

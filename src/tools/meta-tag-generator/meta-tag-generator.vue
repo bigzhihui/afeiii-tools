@@ -1,124 +1,69 @@
 <script setup lang="ts">
-import { generateMeta } from '@it-tools/oggen';
-import _ from 'lodash';
 import { image, ogSchemas, twitter, website } from './og-schemas';
-import type { OGSchemaType, OGSchemaTypeElementSelect } from './OGSchemaType.type';
+import { buildMeta } from './meta-tag-generator.service';
 import TextareaCopyable from '@/components/TextareaCopyable.vue';
 
 const { t } = useI18n();
-
-// Since type guards do not work in template
-
-const metadata = ref<{ type: string; [k: string]: any }>({
-  'type': 'website',
-  'twitter:card': 'summary_large_image',
-});
-
-watch(
-  () => ref(metadata.value.type),
-  (_ignored, prevSection) => {
-    const section = ogSchemas[prevSection.value];
-
-    if (!section) {
-      return;
-    }
-
-    section.elements.forEach(({ key }) => {
-      metadata.value[key] = '';
-    });
-  },
-);
-
+const metadata = reactive<Record<string, string>>({ 'type': 'website', 'twitter:card': 'summary_large_image' });
 const sections = computed(() => {
-  const secs: OGSchemaType[] = [website, image, twitter];
-  const additionalSchema = ogSchemas[metadata.value.type];
-
-  if (additionalSchema) {
-    secs.push(additionalSchema);
-  }
-
-  return secs;
+  const extra = ogSchemas[metadata.type];
+  return extra ? [website, image, twitter, extra] : [website, image, twitter];
 });
 
-const metaTags = computed(() => {
-  const twitterMeta = _.chain(metadata.value)
-    .pickBy((_value, k) => k.startsWith('twitter:'))
-    .mapKeys((_value, k) => k.replace(/^twitter:/, ''))
-    .value();
-
-  const otherMeta = _.pickBy(metadata.value, (_value, k) => !k.startsWith('twitter:'));
-
-  return generateMeta({ ...otherMeta, twitter: twitterMeta }, { generateTwitterCompatibleMeta: true });
-});
-
-function translateOptions(options: Array<any>): Array<any> {
-  return options.map((opt) => {
-    if ('children' in opt && Array.isArray(opt.children)) {
-      return {
-        ...opt,
-        label: t(opt.label),
-        children: opt.children.map((child: any) => ({
-          ...child,
-          label: t(child.label),
-        })),
-      };
-    }
-    return {
-      ...opt,
-      label: t(opt.label),
-    };
-  });
-}
+// Retain drafts on type changes, but only export the visible fields.
+const metaTags = computed(() => buildMeta(Object.fromEntries(
+  sections.value.flatMap(section => section.elements.map(({ key }) => [key, metadata[key] ?? ''])),
+)));
 </script>
 
 <template>
-  <div>
-    <div v-for="{ name, elements } of sections" :key="name" style="margin-bottom: 15px">
-      <div mb-5px>
+  <div min-w-0 w-full>
+    <section v-for="{ name, elements } of sections" :key="name" mb-5>
+      <h3 mb-2>
         {{ t(name) }}
+      </h3>
+      <div grid grid-cols-1 gap-3 sm:grid-cols-2>
+        <div v-for="field in elements" :key="field.key" min-w-0>
+          <label v-if="field.type === 'select'">
+            {{ t(field.label) }}
+            <select v-model="metadata[field.key]" :data-test-id="field.key">
+              <template v-for="option in field.options" :key="String(option.label)">
+                <optgroup v-if="option.type === 'group'" :label="t(String(option.label))">
+                  <option v-for="child in option.children" :key="String(child.value)" :value="child.value">
+                    {{ t(String(child.label)) }}
+                  </option>
+                </optgroup>
+                <option v-else :value="option.value">{{ t(String(option.label)) }}</option>
+              </template>
+            </select>
+          </label>
+          <c-input-text
+            v-else v-model:value="metadata[field.key]" clearable raw-text
+            :test-id="field.key" :multiline="field.type === 'input-multiple'" rows="3"
+            :label="t(field.label) + (field.type === 'input-multiple' ? t('tools.og-meta-generator.perLine') : '')"
+            :placeholder="t(field.placeholder)"
+          />
+        </div>
       </div>
-
-      <n-input-group v-for="{ key, type, label, placeholder, ...element } of elements" :key="key">
-        <n-input-group-label style="flex: 0 0 110px">
-          {{ t(label) }}
-        </n-input-group-label>
-
-        <c-input-text v-if="type === 'input'" v-model:value="metadata[key]" :placeholder="t(placeholder)" clearable />
-        <n-dynamic-input
-          v-else-if="type === 'input-multiple'"
-          v-model:value="metadata[key]"
-          :min="1"
-          :placeholder="t(placeholder)"
-          :default-value="['']"
-          :show-sort-button="true"
-        />
-
-        <c-select
-          v-else-if="type === 'select'"
-          v-model:value="metadata[key]"
-          w-full
-          :placeholder="t(placeholder)"
-          :options="translateOptions((element as OGSchemaTypeElementSelect).options)"
-        />
-      </n-input-group>
-    </div>
-  </div>
-  <div>
-    <n-form-item :label="t('tools.og-meta-generator.yourMetaTags')">
-      <TextareaCopyable :value="metaTags" language="html" />
-    </n-form-item>
+    </section>
+    <h3>{{ t('tools.og-meta-generator.yourMetaTags') }}</h3>
+    <TextareaCopyable :value="metaTags" language="html" />
   </div>
 </template>
 
-<style lang="less" scoped>
-.n-input-group {
-  margin-bottom: 5px;
+<style scoped>
+select {
+  display: block;
+  width: 100%;
+  height: 36px;
+  border: 1px solid #8886;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  color: inherit;
 }
-
-::v-deep(.n-form-item-blank) {
-  min-height: 0 !important;
-}
-::v-deep(.n-dynamic-input-item) {
-  margin-bottom: 5px;
+option, optgroup {
+  background: Canvas;
+  color: CanvasText;
 }
 </style>

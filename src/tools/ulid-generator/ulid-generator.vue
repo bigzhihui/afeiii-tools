@@ -1,50 +1,45 @@
 <script setup lang="ts">
-import { ulid } from 'ulid';
-import _ from 'lodash';
-import { useI18n } from 'vue-i18n';
-import { computedRefreshable } from '@/composable/computedRefreshable';
+import { formatUlids, generateUlids } from './ulid-generator.service';
+import GenerationCount from '@/components/GenerationCount.vue';
 import { useCopy } from '@/composable/copy';
+import { generationCount } from '@/utils/generation-count';
 
 const { t } = useI18n();
-
-const amount = useStorage('ulid-generator-amount', 1);
-const formats = computed(() => [
-  { label: t('tools.ulid-generator.formats.raw'), value: 'raw' },
-  { label: t('tools.ulid-generator.formats.json'), value: 'json' },
-] as const);
-const format = useStorage<string>('ulid-generator-format', 'raw');
-
-const [ulids, refreshUlids] = computedRefreshable(() => {
-  const ids = _.times(amount.value, () => ulid());
-
-  if (format.value === 'json') {
-    return JSON.stringify(ids, null, 2);
-  }
-
-  return ids.join('\n');
-});
-
-const { copy } = useCopy({ source: ulids });
+const amount = useStorage('ulid-generator-amount', '1');
+const count = computed(() => generationCount(amount.value, 100));
+const format = useStorage('ulid-generator-format', 'raw');
+const ids = ref<string[]>([]);
+function refresh() {
+  ids.value = count.value ? generateUlids(count.value) : [];
+}
+watch(count, refresh, { immediate: true });
+const ulids = computed(() => formatUlids(ids.value, format.value));
+const { copy } = useCopy({ source: ulids, text: () => t('common.copied') });
 </script>
 
 <template>
-  <div flex flex-col justify-center gap-2>
-    <div flex items-center>
-      <label w-100px>{{ t('tools.ulid-generator.quantity') }}</label>
-      <n-input-number v-model:value="amount" min="1" max="100" flex-1 />
+  <div flex flex-col gap-3>
+    <GenerationCount v-model:value="amount" :max="100" :label="t('tools.ulid-generator.quantity')" />
+    <div v-if="!count" role="status">
+      {{ t('tools.ulid-generator.invalidCount') }}
     </div>
-
-    <c-buttons-select v-model:value="format" :options="formats" :label="t('tools.ulid-generator.format')" label-width="100px" />
-
-    <c-card mt-5 flex data-test-id="ulids">
-      <pre m-0 m-x-auto>{{ ulids }}</pre>
+    <div>{{ t('tools.ulid-generator.format') }}</div>
+    <div flex flex-wrap gap-2>
+      <c-button
+        v-for="key in ['raw', 'json']" :key="key"
+        :aria-pressed="format === key" :type="format === key ? 'primary' : 'default'" @click="format = key"
+      >
+        {{ t(`tools.ulid-generator.formats.${key}`) }}
+      </c-button>
+    </div>
+    <c-card data-test-id="ulids">
+      <pre m-0 max-h-80 overflow-auto whitespace-pre-wrap break-all>{{ ulids }}</pre>
     </c-card>
-
     <div flex justify-center gap-2>
-      <c-button data-test-id="refresh" @click="refreshUlids()">
+      <c-button data-test-id="refresh" :disabled="!ulids" :aria-disabled="!ulids" @click="refresh">
         {{ t('common.refresh') }}
       </c-button>
-      <c-button @click="copy(undefined, { notificationMessage: t('tools.ulid-generator.copied') })">
+      <c-button :disabled="!ulids" :aria-disabled="!ulids" @click="copy()">
         {{ t('common.copy') }}
       </c-button>
     </div>

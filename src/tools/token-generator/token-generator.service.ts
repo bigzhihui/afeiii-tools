@@ -35,7 +35,7 @@ export function createToken({
   // Deduplicate so a character listed twice is not twice as likely.
   const characters = [...new Set(source)];
 
-  if (characters.length === 0 || length <= 0) {
+  if (characters.length === 0 || !Number.isSafeInteger(length) || length <= 0) {
     return '';
   }
 
@@ -43,17 +43,19 @@ export function createToken({
   // drawn from the browser's cryptographically secure generator rather than
   // Math.random, whose output is predictable.
   const limit = rejectionLimit(characters.length);
-  const buffer = new Uint32Array(Math.max(length, 16));
+  const buffer = new Uint32Array(Math.min(16384, Math.max(length, 16)));
   let token = '';
+  let produced = 0;
 
-  while (token.length < length) {
+  while (produced < length) {
     crypto.getRandomValues(buffer);
 
     for (const value of buffer) {
       if (value < limit) {
         token += characters[value % characters.length];
 
-        if (token.length === length) {
+        produced++;
+        if (produced === length) {
           break;
         }
       }

@@ -22,17 +22,17 @@ test.describe('Tool - JSON to TOML', () => {
 }
     `.trim());
 
-    const generatedJson = await page.getByTestId('area-content').innerText();
+    const generatedToml = await page.getByTestId('area-content').innerText();
 
-    expect(generatedJson.trim()).toEqual(
+    expect(generatedToml.trim()).toEqual(
       `
 foo = "bar"
 
 [list]
 name = "item"
 
-  [list.another]
-  key = "value"
+[list.another]
+key = "value"
    `.trim(),
     );
   });

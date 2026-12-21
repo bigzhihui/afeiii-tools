@@ -7,15 +7,36 @@ const { t } = useI18n();
 
 const username = ref('');
 const password = ref('');
-const header = computed(() => `Authorization: Basic ${textToBase64(`${username.value}:${password.value}`)}`);
+const error = computed(() => {
+  if (username.value.includes(':')) {
+    return t('tools.basic-auth-generator.colon');
+  }
+  if ([...username.value, ...password.value].some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) {
+    return t('tools.basic-auth-generator.control');
+  }
+  return '';
+});
+const header = computed(() => {
+  if (error.value || (!username.value && !password.value)) {
+    return '';
+  }
+  return `Authorization: Basic ${textToBase64(`${username.value}:${password.value}`)}`;
+});
+const { copy } = useCopy({ source: header, text: () => t('common.copied') });
 
-const { copy } = useCopy({ source: header });
+function clear() {
+  username.value = '';
+  password.value = '';
+}
 </script>
 
 <template>
-  <div>
+  <div min-w-0 w-full>
+    <p mb-3>
+      {{ t('tools.basic-auth-generator.warning') }}
+    </p>
     <c-input-text
-      v-model:value="username"
+      v-model:value="username" test-id="username"
       :label="t('tools.basic-auth-generator.username')"
       :placeholder="t('tools.basic-auth-generator.usernamePlaceholder')"
       clearable
@@ -23,7 +44,7 @@ const { copy } = useCopy({ source: header });
       mb-5
     />
     <c-input-text
-      v-model:value="password"
+      v-model:value="password" test-id="password"
       :label="t('tools.basic-auth-generator.password')"
       :placeholder="t('tools.basic-auth-generator.passwordPlaceholder')"
       clearable
@@ -32,25 +53,19 @@ const { copy } = useCopy({ source: header });
       type="password"
     />
 
-    <c-card>
-      <n-statistic :label="t('tools.basic-auth-generator.authHeader')" class="header">
-        <n-scrollbar x-scrollable style="max-width: 550px; margin-bottom: -10px; padding-bottom: 10px" trigger="none">
-          {{ header }}
-        </n-scrollbar>
-      </n-statistic>
+    <c-alert v-if="error" role="alert">
+      {{ error }}
+    </c-alert>
+    <c-card v-if="header" :title="t('tools.basic-auth-generator.authHeader')">
+      <code data-test-id="header" style="overflow-wrap: anywhere">{{ header }}</code>
     </c-card>
-    <div mt-5 flex justify-center>
-      <c-button @click="copy(undefined, { notificationMessage: t('tools.basic-auth-generator.copied') })">
+    <div mt-5 flex flex-wrap justify-center gap-2>
+      <c-button v-if="header" data-test-id="copy" @click="copy()">
         {{ t('tools.basic-auth-generator.copyHeader') }}
+      </c-button>
+      <c-button data-test-id="clear" @click="clear">
+        {{ t('common.clear') }}
       </c-button>
     </div>
   </div>
 </template>
-
-<style lang="less" scoped>
-::v-deep(.n-statistic-value__content) {
-  font-family: monospace;
-  font-size: 17px !important;
-  white-space: nowrap;
-}
-</style>

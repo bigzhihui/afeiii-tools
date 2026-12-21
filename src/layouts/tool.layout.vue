@@ -1,33 +1,20 @@
 <script lang="ts" setup>
 import { useRoute } from 'vue-router';
-import { useHead } from '@vueuse/head';
-import type { HeadObject } from '@vueuse/head';
 
 import BaseLayout from './base.layout.vue';
+import relatedTools from '@/related-tools.json';
 import FavoriteButton from '@/components/FavoriteButton.vue';
 import type { Tool } from '@/tools/tools.types';
 
 const route = useRoute();
 const { t } = useI18n();
 
-const i18nKey = computed<string>(() => route.path.trim().replace('/', ''));
+const i18nKey = computed<string>(() => (route.matched.at(-1)?.path ?? route.path).slice(1));
 const toolTitle = computed<string>(() => t(`tools.${i18nKey.value}.title`, String(route.meta.name)));
 const toolDescription = computed<string>(() => t(`tools.${i18nKey.value}.description`, String(route.meta.description)));
 
-const head = computed<HeadObject>(() => ({
-  title: `${toolTitle.value} - ${t('brand.name')}`,
-  meta: [
-    {
-      name: 'description',
-      content: toolDescription.value,
-    },
-    {
-      name: 'keywords',
-      content: ((route.meta.keywords ?? []) as string[]).join(','),
-    },
-  ],
-}));
-useHead(head);
+const recommendations: Record<string, string[]> = relatedTools;
+const related = computed(() => recommendations[i18nKey.value] ?? []);
 </script>
 
 <template>
@@ -57,10 +44,55 @@ useHead(head);
     </div>
 
     <ToolGuide :tool-key="i18nKey" />
+
+    <nav v-if="related.length" class="related-tools" :aria-label="t('home.relatedTools')">
+      <h2>{{ t('home.relatedTools') }}</h2>
+      <ul>
+        <li v-for="key in related" :key="key">
+          <RouterLink :to="`/${key}`">
+            {{ t(`tools.${key}.title`) }}
+          </RouterLink>
+        </li>
+      </ul>
+    </nav>
   </BaseLayout>
 </template>
 
 <style lang="less" scoped>
+.related-tools {
+  max-width: 600px;
+  margin: 32px auto;
+
+  h2 {
+    font-size: 18px;
+    font-weight: 500;
+    margin: 0 0 12px;
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  a {
+    display: block;
+    padding: 8px 12px;
+    border: 1px solid rgba(128, 128, 128, 0.35);
+    border-radius: 6px;
+    color: inherit;
+    text-decoration: none;
+
+    &:hover, &:focus-visible {
+      border-color: currentColor;
+      text-decoration: underline;
+    }
+  }
+}
+
 .tool-content {
   display: flex;
   flex-direction: row;

@@ -1,61 +1,52 @@
-interface RegExpGroupIndices {
-  [name: string]: [number, number]
+type Bounds = [number, number] | undefined;
+
+interface MatchIndices extends Array<Bounds> {
+  groups?: Record<string, Bounds>
 }
-interface RegExpIndices extends Array<[number, number]> {
-  groups: RegExpGroupIndices
-}
-interface RegExpExecArrayWithIndices extends RegExpExecArray {
-  indices: RegExpIndices
-}
+
 interface GroupCapture {
   name: string
   value: string
   start: number
   end: number
-};
+}
 
-export function matchRegex(regex: string, text: string, flags: string) {
-  // if (regex === '' || text === '') {
-  //   return [];
-  // }
+// The diagram and sample libraries only understand numbered captures.
+// Leave escapes, character classes and lookbehind assertions alone.
+export function numberedPattern(pattern: string) {
+  return pattern.replace(/\\.|\[(?:\\.|[^\]\\])*\]|\(\?<\w+>/g, token => token.startsWith('(?<') ? '(' : token);
+}
 
-  let lastIndex = -1;
-  const re = new RegExp(regex, flags);
-  const results = [];
-  let match = re.exec(text) as RegExpExecArrayWithIndices;
-  while (match !== null) {
-    if (re.lastIndex === lastIndex || match[0] === '') {
+export function matchRegex(regex: string, text: string, flags: string, limit = Number.POSITIVE_INFINITY) {
+  const results: { index: number; value: string; captures: GroupCapture[]; groups: GroupCapture[] }[] = [];
+  if (!regex || !text) {
+    return results;
+  }
+
+  // matchAll advances even for zero-width matches, including Unicode surrogate pairs.
+  const global = flags.includes('g');
+  const withIndices = flags.includes('d') ? flags : `${flags}d`;
+  const re = new RegExp(regex, global ? withIndices : `${withIndices}g`);
+  for (const match of text.matchAll(re)) {
+    const indices = (match as RegExpMatchArray & { indices: MatchIndices }).indices;
+    const captures: GroupCapture[] = [];
+    for (let i = 1; i < match.length; i++) {
+      const bounds = indices[i];
+      if (bounds) {
+        captures.push({ name: String(i), value: match[i], start: bounds[0], end: bounds[1] });
+      }
+    }
+    const groups: GroupCapture[] = [];
+    for (const [name, value] of Object.entries(match.groups ?? {})) {
+      const bounds = indices.groups?.[name];
+      if (bounds) {
+        groups.push({ name, value, start: bounds[0], end: bounds[1] });
+      }
+    }
+    results.push({ index: match.index!, value: match[0], captures, groups });
+    if (!global || results.length >= limit) {
       break;
     }
-    const indices = match.indices;
-    const captures: Array<GroupCapture> = [];
-    Object.entries(match).forEach(([captureName, captureValue]) => {
-      if (captureName !== '0' && captureName.match(/\d+/)) {
-        captures.push({
-          name: captureName,
-          value: captureValue,
-          start: indices[Number(captureName)][0],
-          end: indices[Number(captureName)][1],
-        });
-      }
-    });
-    const groups: Array<GroupCapture> = [];
-    Object.entries(match.groups || {}).forEach(([groupName, groupValue]) => {
-      groups.push({
-        name: groupName,
-        value: groupValue,
-        start: indices.groups[groupName][0],
-        end: indices.groups[groupName][1],
-      });
-    });
-    results.push({
-      index: match.index,
-      value: match[0],
-      captures,
-      groups,
-    });
-    lastIndex = re.lastIndex;
-    match = re.exec(text) as RegExpExecArrayWithIndices;
   }
   return results;
 }

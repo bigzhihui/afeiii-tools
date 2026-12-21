@@ -44,6 +44,12 @@ describe('list-converter', () => {
         keepLineBreaks: false,
       };
       expect(convert('', options)).toEqual('');
+      expect(convert('  B02\r\nA01 \rA01\nb02', options)).toBe('B02, A01, b02');
+      expect(convert(' B\na\nb ', { ...options, lowerCase: true })).toBe('b, a');
+      expect(convert('b\n a\nb', { ...options, sortList: 'desc' })).toBe('b, a');
+      expect(convert('c\na\nb', { ...options, reverseList: true })).toBe('b, a, c');
+      expect(convert('a\nb', { ...options, keepLineBreaks: true, separator: '' })).toBe('a\nb');
+      expect(convert(' \n ', { ...options, listPrefix: '[', listSuffix: ']' })).toBe('');
     });
 
     it('should keep line breaks', () => {

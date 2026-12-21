@@ -4,7 +4,9 @@ import HomePage from './pages/Home.page.vue';
 import NotFound from './pages/404.page.vue';
 import { tools } from './tools';
 import { config } from './config';
-import { routes as demoRoutes } from './ui/demo/demo.routes';
+
+// The demo module eagerly imports every component demo. Exclude it from builds.
+const demoRoutes = import.meta.env.DEV ? (await import('./ui/demo/demo.routes')).routes : [];
 
 const toolsRoutes = tools.map(({ path, name, component, ...config }) => ({
   path,
@@ -17,6 +19,12 @@ const toolsRedirectRoutes = tools
   .flatMap(
     ({ path, redirectFrom }) => redirectFrom?.map(redirectSource => ({ path: redirectSource, redirect: path })) ?? [],
   );
+
+// A precached HTML file can be served directly, bypassing Pages' extension redirect.
+const htmlRedirects = ['/', '/about', '/support', ...toolsRoutes.map(tool => tool.path)].map(path => ({
+  path: path === '/' ? '/index.html' : `${path}.html`,
+  redirect: path,
+}));
 
 const router = createRouter({
   history: createWebHistory(config.app.baseUrl),
@@ -38,7 +46,8 @@ const router = createRouter({
     },
     ...toolsRoutes,
     ...toolsRedirectRoutes,
-    ...(config.app.env === 'development' ? demoRoutes : []),
+    ...htmlRedirects,
+    ...demoRoutes,
     { path: '/:pathMatch(.*)*', name: 'NotFound', component: NotFound },
   ],
 });

@@ -34,6 +34,12 @@ export const codesByCategories: {
         description: 'The server returns some response headers before final HTTP message.',
         type: 'HTTP',
       },
+      {
+        code: 104,
+        name: 'Upload Resumption Supported',
+        description: 'This upload supports resumption. The code is temporarily registered.',
+        type: 'HTTP',
+      },
     ],
   },
   {
@@ -123,7 +129,7 @@ export const codesByCategories: {
       {
         code: 302,
         name: 'Found',
-        description: 'Redirect to another URL. This is an example of industry practice contradicting the standard.',
+        description: 'The resource is temporarily available at another URL. Clients may change POST to GET on redirect.',
         type: 'HTTP',
       },
       {
@@ -148,8 +154,8 @@ export const codesByCategories: {
       },
       {
         code: 306,
-        name: 'Switch Proxy',
-        description: 'No longer used. Originally meant "Subsequent requests should use the specified proxy."',
+        name: 'Unused',
+        description: 'Reserved and no longer used. Older lists may call this Switch Proxy.',
         type: 'HTTP',
       },
       {
@@ -162,7 +168,7 @@ export const codesByCategories: {
       {
         code: 308,
         name: 'Permanent Redirect',
-        description: 'The request and all future requests should be repeated using another URI.',
+        description: 'The resource moved permanently. Clients following the redirect keep the request method.',
         type: 'HTTP',
       },
     ],
@@ -179,8 +185,7 @@ export const codesByCategories: {
       {
         code: 401,
         name: 'Unauthorized',
-        description:
-          'Similar to 403 Forbidden, but specifically for use when authentication is required and has failed or has not yet been provided.',
+        description: 'The request lacks valid authentication credentials. Check the challenge in WWW-Authenticate.',
         type: 'HTTP',
       },
       {
@@ -193,8 +198,7 @@ export const codesByCategories: {
       {
         code: 403,
         name: 'Forbidden',
-        description:
-          'The request was valid, but the server is refusing action. The user might not have the necessary permissions for a resource.',
+        description: 'The server understood the request but refuses to fulfill it. Check permissions and access rules.',
         type: 'HTTP',
       },
       {
@@ -256,8 +260,8 @@ export const codesByCategories: {
       },
       {
         code: 413,
-        name: 'Payload Too Large',
-        description: 'The request is larger than the server is willing or able to process.',
+        name: 'Content Too Large',
+        description: 'The body exceeds the size the server will process. Older clients may show Payload Too Large.',
         type: 'HTTP',
       },
       {
@@ -286,8 +290,8 @@ export const codesByCategories: {
       },
       {
         code: 418,
-        name: 'I\'m a teapot',
-        description: 'The server refuses the attempt to brew coffee with a teapot.',
+        name: 'Unused',
+        description: 'Reserved for historical reasons. The nickname “I\'m a teapot” comes from an April Fools’ specification.',
         type: 'HTTP',
       },
       {
@@ -298,8 +302,8 @@ export const codesByCategories: {
       },
       {
         code: 422,
-        name: 'Unprocessable Entity',
-        description: 'The request was well-formed but was unable to be followed due to semantic errors.',
+        name: 'Unprocessable Content',
+        description: 'The format and syntax are valid, but the server cannot process the instructions. Also called Unprocessable Entity.',
         type: 'HTTP',
       },
       {
@@ -335,7 +339,7 @@ export const codesByCategories: {
       {
         code: 429,
         name: 'Too Many Requests',
-        description: 'The user has sent too many requests in a given amount of time.',
+        description: 'The client reached a request limit. Retry-After, when present, indicates when to retry.',
         type: 'HTTP',
       },
       {
@@ -418,7 +422,7 @@ export const codesByCategories: {
       {
         code: 510,
         name: 'Not Extended',
-        description: 'Further extensions to the request are required for the server to fulfill it.',
+        description: 'Obsolete. A former HTTP extension mechanism required extra information to fulfill this request.',
         type: 'HTTP',
       },
       {

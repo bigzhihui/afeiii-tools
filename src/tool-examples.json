@@ -1,0 +1,304 @@
+{
+  "json-prettify": [
+    "{\"status\":\"paid\",\"orderId\":9007199254740993,\"items\":[\"A\",\"B\"]}"
+  ],
+  "json-minify": [
+    "{\n  \"city\": \"New York\",\n  \"note\": \"A  B\",\n  \"paid\": false\n}"
+  ],
+  "json-diff": [
+    "{\"orderId\":42,\"count\":2,\"tags\":[\"new\",\"paid\"]}",
+    "{\"tags\":[\"new\",\"paid\"],\"count\":\"2\",\"orderId\":42}"
+  ],
+  "json-to-csv": [
+    "[\n  {\"id\":\"A01\",\"city\":\"北京\",\"qty\":2},\n  {\"id\":\"A02\",\"qty\":1,\"note\":\"red,blue\"}\n]"
+  ],
+  "crontab-generator": [
+    "0 9 * * 1-5"
+  ],
+  "url-parser": [
+    "https://example.org/search?tag=vue&tag=ts&q=red+blue#results"
+  ],
+  "date-converter": [
+    "1704067200123"
+  ],
+  "hash-text": [
+    "abc"
+  ],
+  "sql-prettify": [
+    "select customer_id, count(*) as orders from orders where status = 'paid' group by customer_id having count(*) >= 2 order by orders desc;"
+  ],
+  "yaml-to-json-converter": [
+    "defaults: &defaults\n  retries: 3\n  enabled: true\nworker:\n  <<: *defaults\n  enabled: false\n  timeout: 0\n  note: null"
+  ],
+  "json-to-yaml-converter": [
+    "{\n  \"code\": \"001\",\n  \"id\": 9007199254740993,\n  \"active\": false,\n  \"tags\": [\"web\", \"api\"]\n}"
+  ],
+  "text-statistics": [
+    "你好 Hello world\n👩‍💻"
+  ],
+  "base64-string-converter": [
+    "十三月📦"
+  ],
+  "base64-file-converter": [
+    "data:text/plain;base64,SGVsbG8K"
+  ],
+  "url-encoder": [
+    "C++ 入门&练习"
+  ],
+  "jwt-parser": [
+    "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJkZW1vLTQyIiwiaWF0IjoxNzA0MDY3MjAwLCJleHAiOjE3MDQwNzA4MDB9."
+  ],
+  "regex-tester": [
+    "ORD-(?<id>\\d+)(-CN)?",
+    "ORD-42 ORD-17-CN"
+  ],
+  "qrcode-generator": [
+    "https://example.org/menu?table=7"
+  ],
+  "json-to-xml": [
+    "{\n  \"order\": {\n    \"_attributes\": { \"shop\": \"A & B\" },\n    \"item\": [\"tea\", \"milk\"],\n    \"note\": { \"_text\": \"2 < 3\" }\n  }\n}"
+  ],
+  "xml-to-json": [
+    "<route id=\"007\">\n  <stop>North</stop>\n  <stop>West</stop>\n  <express>false</express>\n</route>"
+  ],
+  "json-to-toml": [
+    "{\n  \"server\": { \"port\": 8080, \"debug\": false },\n  \"labels\": { \"build.id\": \"007\" }\n}"
+  ],
+  "toml-to-json": [
+    "[job]\nid = 9007199254740993\nstart = 08:30:00\nretries = 0"
+  ],
+  "toml-to-yaml": [
+    "mode = \"on\"\n[[nodes]]\ncode = \"001\"\nactive = true\n\n[[nodes]]\ncode = \"002\"\nactive = false"
+  ],
+  "yaml-to-toml": [
+    "defaults: &defaults\n  timeout: 30\n  retries: 3\nworker:\n  <<: *defaults\n  retries: 0"
+  ],
+  "yaml-prettify": [
+    "# staging\nservice: {port: 8080, debug: false}\nid: 9007199254740993"
+  ],
+  "xml-formatter": [
+    "<catalog><book id=\"007\"><title>Tea &amp; Milk</title><price>12</price></book></catalog>"
+  ],
+  "list-converter": [
+    "B02\n A01\nB02\nA01\nb02"
+  ],
+  "text-to-unicode": [
+    "中🙂",
+    "&#20013;&#x1F642;"
+  ],
+  "text-to-binary": [
+    "A中",
+    "01000001 11100100 10111000 10101101"
+  ],
+  "slugify-string": [
+    "十三月 PDF 使用指南 2026"
+  ],
+  "text-diff": [
+    "service: orders\ntimeout: 30\nretries: 2",
+    "service: orders\ntimeout: 45\nretries: 2\ncache: true"
+  ],
+  "case-converter": [
+    "HTTPServer2 order_id64"
+  ],
+  "html-entities": [
+    "<b title=\"A & B\">茶</b>",
+    "&copy; &#33590; &#x1F642; &amp;lt;"
+  ],
+  "markdown-to-html": [
+    "## Release 2\n\n- **Fixed** the timeout\n- Run `npm test`"
+  ],
+  "base-converter": [
+    "-0x2A"
+  ],
+  "color-converter": [
+    "#ff000080"
+  ],
+  "ipv4-address-converter": [
+    "10.0.0.1"
+  ],
+  "ipv4-range-expander": [
+    "192.0.2.10",
+    "192.0.2.20"
+  ],
+  "ipv4-subnet-calculator": [
+    "192.0.2.133/26"
+  ],
+  "chmod-calculator": [
+    "640"
+  ],
+  "http-status-codes": [
+    "429"
+  ],
+  "mime-types": [
+    "Content-Type: application/json; charset=utf-8",
+    "report.JSON"
+  ],
+  "uuid-generator": [
+    "example.com"
+  ],
+  "ulid-generator": [
+    "3"
+  ],
+  "token-generator": [
+    "24"
+  ],
+  "user-agent-parser": [
+    "User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 16_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.4 Mobile/15E148 Safari/604.1"
+  ],
+  "email-normalizer": [
+    "Ada.Lee+demo@gmail.com\nadalee@googlemail.com\nDev.Team+qa@example.org"
+  ],
+  "phone-parser-and-formatter": [
+    "+44 20 7946 0958"
+  ],
+  "percentage-calculator": [
+    "12.5",
+    "240"
+  ],
+  "math-evaluator": [
+    "sqrt(3^2 + 4^2)"
+  ],
+  "temperature-converter": [
+    "-40"
+  ],
+  "roman-numeral-converter": [
+    "1994",
+    "MCMXCIV"
+  ],
+  "eta-calculator": [
+    "186",
+    "3"
+  ],
+  "chronometer": [
+    "00:12.340\n00:25.100"
+  ],
+  "svg-placeholder-generator": [
+    "封面 A&B <Demo>"
+  ],
+  "lorem-ipsum-generator": [
+    "2",
+    "5"
+  ],
+  "ascii-text-drawer": [
+    "API"
+  ],
+  "numeronym-generator": [
+    "internationalization accessibility localization"
+  ],
+  "string-obfuscator": [
+    "DEMO12345678\nAB1234"
+  ],
+  "text-to-nato-alphabet": [
+    "AJ-07"
+  ],
+  "mac-address-generator": [
+    "3",
+    "02:AB:CD"
+  ],
+  "mac-address-lookup": [
+    "20:37:06:12:34:56"
+  ],
+  "ipv6-ula-generator": [
+    "02:00:00:12:34:56"
+  ],
+  "random-port-generator": [
+    "52000",
+    "52010"
+  ],
+  "wifi-qrcode-generator": [
+    "Demo;Guest",
+    "Demo:Room,42"
+  ],
+  "safelink-decoder": [
+    "https://nam01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fexample.org%2Fdocs%3Ftab%3Dapi%26lang%3Dzh&data=demo"
+  ],
+  "git-memo": [
+    "git diff --cached -- README.md"
+  ],
+  "regex-memo": [
+    "INV-\\d{4}\\b",
+    "INV-0042, INV-7, INV-12345, INV-1088"
+  ],
+  "keycode-info": [
+    "Shift + A"
+  ],
+  "emoji-picker": [
+    "👩‍💻"
+  ],
+  "og-meta-generator": [
+    "Notes & \"Tips\"",
+    "https://example.org/notes?a=1&b=2"
+  ],
+  "docker-run-to-docker-compose-converter": [
+    "docker run --name docs -p 8080:80 nginx:alpine"
+  ],
+  "pdf-merge": [
+    "A.pdf + B.pdf → merged.pdf"
+  ],
+  "pdf-extract-pages": [
+    "4, 2-3, 2"
+  ],
+  "pdf-rotate": [
+    "2, 4"
+  ],
+  "pdf-to-image": [
+    "3, 1"
+  ],
+  "image-to-pdf": [
+    "portrait.png + landscape.png → portrait.pdf"
+  ],
+  "pdf-signature-checker": [
+    "unsigned.pdf"
+  ],
+  "benchmark-builder": [
+    "5, 10",
+    "8, 12"
+  ],
+  "camera-recorder": [
+    "1 PNG + 1 WebM"
+  ],
+  "device-information": [
+    "390 × 844 CSS px · DPR 3"
+  ],
+  "html-wysiwyg-editor": [
+    "Release notes\nFix A & B"
+  ],
+  "iban-validator-and-parser": [
+    "DE89 3704 0044 0532 0130 00",
+    "DE89 3704 0044 0532 0130 01"
+  ],
+  "basic-auth-generator": [
+    "demo",
+    "test:123"
+  ],
+  "hmac-generator": [
+    "what do ya want for nothing?",
+    "Jefe"
+  ],
+  "otp-generator": [
+    "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+  ],
+  "password-strength-analyser": [
+    "aaaaaaaaaaaa",
+    "riverorchard"
+  ],
+  "bip39-generator": [
+    "00000000000000000000000000000000"
+  ],
+  "rsa-key-pair-generator": [
+    "2048"
+  ],
+  "encryption": [
+    "Meeting notes\n周五 14:30",
+    "local-demo-only"
+  ],
+  "bcrypt": [
+    "Maple-4827"
+  ],
+  "more-pdf-tools": [
+    "MAPLE 4827"
+  ],
+  "pdf-translate": [
+    "The sensor recorded 18.5 degrees Celsius at 09:30."
+  ]
+}

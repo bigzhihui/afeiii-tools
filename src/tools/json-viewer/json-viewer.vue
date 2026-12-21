@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import JSON5 from 'json5';
 import { useStorage } from '@vueuse/core';
 import { formatJson } from './json.models';
 import { withDefaultOnError } from '@/utils/defaults';
@@ -19,7 +18,7 @@ const rawJsonValidation = useValidation<string>({
   source: rawJson,
   rules: computed(() => [
     {
-      validator: (v: string) => v === '' || JSON5.parse(v),
+      validator: (v: string) => v === '' || cleanJson.value !== '',
       message: t('tools.json-prettify.invalidJson'),
     },
   ]),
@@ -33,7 +32,7 @@ const rawJsonValidation = useValidation<string>({
         <n-switch v-model:value="sortKeys" :aria-label="t('tools.json-prettify.sortKeys')" />
       </n-form-item>
       <n-form-item :label="t('tools.json-prettify.indentSize')" label-placement="left" label-width="120" :show-feedback="false">
-        <n-input-number v-model:value="indentSize" min="0" max="10" style="width: 100px">
+        <n-input-number v-model:value="indentSize" :placeholder="t('tools.json-prettify.indentSize')" min="0" max="10" style="width: 100px">
           <template #add-icon>
             <icon-mdi-plus role="img" :aria-label="t('common.increase')" />
           </template>

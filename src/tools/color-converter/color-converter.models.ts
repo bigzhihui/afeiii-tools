@@ -1,52 +1,44 @@
-import { type Colord, colord } from 'colord';
-import { withDefaultOnError } from '@/utils/defaults';
-import { useValidation } from '@/composable/validation';
+import { colord, extend, getFormat } from 'colord';
+import cmykPlugin from 'colord/plugins/cmyk';
+import hwbPlugin from 'colord/plugins/hwb';
+import lchPlugin from 'colord/plugins/lch';
+import namesPlugin from 'colord/plugins/names';
 
-export { removeAlphaChannelWhenOpaque, buildColorFormat };
+extend([cmykPlugin, hwbPlugin, namesPlugin, lchPlugin]);
 
-function removeAlphaChannelWhenOpaque(hexColor: string) {
+export const examples = {
+  hex: '#ff0000',
+  rgb: 'rgb(255, 0, 0)',
+  hsl: 'hsl(0, 100%, 50%)',
+  hwb: 'hwb(0 0% 0%)',
+  lch: 'lch(54.29% 106.84 40.85)',
+  cmyk: 'device-cmyk(0% 100% 100% 0%)',
+  name: 'red',
+};
+
+export type ColorField = keyof typeof examples | 'picker';
+
+export function removeAlphaChannelWhenOpaque(hexColor: string) {
   return hexColor.replace(/^(#(?:[0-9a-f]{3}){1,2})ff$/i, '$1');
 }
 
-function buildColorFormat({
-  label,
-  parse = value => colord(value),
-  format,
-  placeholder,
-  invalidMessage = `Invalid ${label.toLowerCase()} format.`,
-  type = 'text',
-}: {
-  label: string
-  parse?: (value: string) => Colord
-  format: (value: Colord) => string
-  placeholder?: string
-  invalidMessage?: string
-  type?: 'text' | 'color-picker'
-}) {
-  const value = ref('');
+export function convertColor(field: ColorField, value: string) {
+  const input = value.trim();
+  if (!input || (field !== 'picker' && getFormat(input) !== field)) {
+    return null;
+  }
+  const color = colord(input);
+  if (!color.isValid()) {
+    return null;
+  }
 
   return {
-    type,
-    label,
-    parse: (v: string) => withDefaultOnError(() => parse(v), undefined),
-    format,
-    placeholder,
-    value,
-    validation: useValidation({
-      source: value,
-      rules: [
-        {
-          message: invalidMessage,
-          validator: v => withDefaultOnError(() => {
-            if (v === '') {
-              return true;
-            }
-
-            return parse(v).isValid();
-          }, false),
-        },
-      ],
-    }),
-
+    hex: color.toHex(),
+    rgb: color.toRgbString(),
+    hsl: color.toHslString(),
+    hwb: color.toHwbString(),
+    lch: color.toLchString(),
+    cmyk: color.toCmykString(),
+    name: color.toName() ?? '',
   };
 }

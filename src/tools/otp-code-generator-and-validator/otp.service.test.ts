@@ -5,6 +5,7 @@ import {
   generateHOTP,
   generateTOTP,
   hexToBytes,
+  parseSecret,
   verifyHOTP,
   verifyTOTP,
 } from './otp.service';
@@ -22,13 +23,25 @@ describe('otp functions', () => {
   });
   describe('base32toHex', () => {
     it('convert a base32 to hex string', () => {
-      expect(base32toHex('ABCDEF')).to.eql('00443205');
-      expect(base32toHex('7777')).to.eql('ffff0f');
+      expect(base32toHex('MY======')).toBe('66');
+      expect(base32toHex('MZXQ')).toBe('666f');
+      expect(base32toHex('MZXW6YQ=')).toBe('666f6f62');
       expect(base32toHex('JBSWY3DPEHPK3PXP')).to.eql('48656c6c6f21deadbeef');
     });
 
     it('case does not matter', () => {
-      expect(base32toHex('ABC')).to.eql(base32toHex('abc'));
+      expect(base32toHex('mzxw 6ytb oi======')).toBe('666f6f626172');
+    });
+
+    it('rejects invalid lengths, alphabet, padding and nonzero fill bits', () => {
+      for (const value of ['', 'A', 'ABCDEF', '7777', 'MY=', 'M0', 'M=Y', 'MY=======']) {
+        expect(parseSecret(value)).toBeUndefined();
+        expect(() => base32toHex(value)).toThrow();
+      }
+    });
+
+    it('matches the six least significant digits of RFC 6238 at 59 seconds', () => {
+      expect(generateTOTP({ key: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', now: 59000 })).toBe('287082');
     });
   });
 

@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { decodeJwt } from './jwt-parser.service';
 import { useValidation } from '@/composable/validation';
-import { isNotThrowing } from '@/utils/boolean';
+import examples from '@/tool-examples.json';
 import { withDefaultOnError } from '@/utils/defaults';
 
-const { t, te } = useI18n();
+const { t, te, locale } = useI18n();
 
-const rawJwt = ref(
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c',
-);
+const rawJwt = ref(examples['jwt-parser'][0]);
+const decodedJWT = computed(() => withDefaultOnError(() => decodeJwt({ jwt: rawJwt.value }), undefined));
 
-const decodedJWT = computed(() =>
-  withDefaultOnError(() => decodeJwt({ jwt: rawJwt.value }), { header: [], payload: [] }),
-);
+function algorithmLabel(value: string, fallback: string) {
+  const key = `tools.jwt-parser.algorithms.${value}`;
+  return te(key) ? t(key) : fallback;
+}
 
 const sections = computed(() => [
   { key: 'header', title: t('tools.jwt-parser.header') },
@@ -21,9 +21,10 @@ const sections = computed(() => [
 
 const validation = useValidation<string>({
   source: rawJwt,
+  watch: [locale],
   rules: computed(() => [
     {
-      validator: (value: string) => value.length > 0 && isNotThrowing(() => decodeJwt({ jwt: rawJwt.value })),
+      validator: (value: string) => !value.trim() || !!decodedJWT.value,
       message: t('tools.jwt-parser.invalidJwt'),
     },
   ]),
@@ -44,13 +45,18 @@ const validation = useValidation<string>({
       mb-3
     />
 
-    <n-table v-if="validation.isValid">
+    <p class="decode-note">
+      {{ t('tools.jwt-parser.decodeOnly') }}
+    </p>
+    <n-table v-if="decodedJWT">
       <tbody>
         <template v-for="section of sections" :key="section.key">
-          <th colspan="2" class="table-header">
-            {{ section.title }}
-          </th>
-          <tr v-for="{ claim, claimDescription, friendlyValue, value } in decodedJWT[section.key]" :key="claim + value">
+          <tr>
+            <th colspan="2" class="table-header">
+              {{ section.title }}
+            </th>
+          </tr>
+          <tr v-for="{ claim, claimDescription, friendlyValue, invalidTime, value } in decodedJWT[section.key]" :key="claim">
             <td class="claims" style="vertical-align: top;">
               <span font-bold>
                 {{ claim }}
@@ -59,11 +65,14 @@ const validation = useValidation<string>({
                 ({{ te(`tools.jwt-parser.claims.${claim}`) ? t(`tools.jwt-parser.claims.${claim}`) : claimDescription }})
               </span>
             </td>
-            <td style="word-wrap: break-word;word-break: break-all;">
-              <span>{{ value }}</span>
-              <span v-if="friendlyValue" ml-2 op-70>
-                ({{ friendlyValue }})
-              </span>
+            <td>
+              <span class="claim-value">{{ value }}</span>
+              <div v-if="invalidTime" op-70>
+                {{ t('tools.jwt-parser.invalidTime') }}
+              </div>
+              <div v-else-if="friendlyValue" op-70>
+                {{ claim === 'alg' ? algorithmLabel(value, friendlyValue) : friendlyValue }}
+              </div>
             </td>
           </tr>
         </template>
@@ -73,6 +82,13 @@ const validation = useValidation<string>({
 </template>
 
 <style lang="less" scoped>
+table { table-layout: fixed; }
+td { overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  td { padding: 10px 8px; }
+  .claims { width: 40%; }
+}
+.claim-value { white-space: pre-wrap; }
 .table-header {
   text-align: center;
 }

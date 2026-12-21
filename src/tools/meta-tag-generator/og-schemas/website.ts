@@ -6,7 +6,7 @@ const typeOptions = [
   { label: 'tools.og-meta-generator.typeOptions.book', value: 'book' },
   { label: 'tools.og-meta-generator.typeOptions.profile', value: 'profile' },
   {
-    type: 'group',
+    type: 'group' as const,
     label: 'tools.og-meta-generator.typeOptions.music',
     key: 'Music',
     children: [
@@ -17,7 +17,7 @@ const typeOptions = [
     ],
   },
   {
-    type: 'group',
+    type: 'group' as const,
     label: 'tools.og-meta-generator.typeOptions.video',
     key: 'Video',
     children: [

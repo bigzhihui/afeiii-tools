@@ -1,14 +1,24 @@
 <script setup lang="ts">
 import { convertTextToUnicode, convertUnicodeToText } from './text-to-unicode.service';
 import { useCopy } from '@/composable/copy';
+import { useValidation } from '@/composable/validation';
+import { withDefaultOnError } from '@/utils/defaults';
+
+const { t } = useI18n();
 
 const inputText = ref('');
-const unicodeFromText = computed(() => inputText.value.trim() === '' ? '' : convertTextToUnicode(inputText.value));
-const { copy: copyUnicode } = useCopy({ source: unicodeFromText });
+const unicodeFromText = computed(() => convertTextToUnicode(inputText.value));
+const { copy: copyUnicode } = useCopy({ source: unicodeFromText, text: () => t('common.copied') });
 
 const inputUnicode = ref('');
-const textFromUnicode = computed(() => inputUnicode.value.trim() === '' ? '' : convertUnicodeToText(inputUnicode.value));
-const { copy: copyText } = useCopy({ source: textFromUnicode });
+const decoded = computed(() => withDefaultOnError(() => convertUnicodeToText(inputUnicode.value), undefined));
+const textFromUnicode = computed(() => decoded.value ?? '');
+const rules = computed(() => [{
+  validator: () => decoded.value !== undefined,
+  message: t('tools.text-to-unicode.unicodeValidationMessage'),
+}]);
+const validation = useValidation({ source: inputUnicode, rules, watch: [rules] });
+const { copy: copyText } = useCopy({ source: textFromUnicode, text: () => t('common.copied') });
 </script>
 
 <template>
@@ -24,7 +34,7 @@ const { copy: copyText } = useCopy({ source: textFromUnicode });
       test-id="text-to-unicode-input"
     />
     <c-input-text
-      v-model:value="unicodeFromText"
+      :value="unicodeFromText"
       :label="$t('tools.text-to-unicode.textToUnicodeOutputLabel')"
       multiline
       raw-text
@@ -34,7 +44,7 @@ const { copy: copyText } = useCopy({ source: textFromUnicode });
       test-id="text-to-unicode-output"
     />
     <div mt-2 flex justify-center>
-      <c-button :disabled="!unicodeFromText" @click="copyUnicode()">
+      <c-button :disabled="!unicodeFromText" :aria-disabled="!unicodeFromText" @click="copyUnicode()">
         {{ $t('tools.text-to-unicode.copyUnicode') }}
       </c-button>
     </div>
@@ -48,10 +58,11 @@ const { copy: copyText } = useCopy({ source: textFromUnicode });
       :label="$t('tools.text-to-unicode.unicodeToTextInputLabel')"
       autosize
       raw-text
+      :validation="validation"
       test-id="unicode-to-text-input"
     />
     <c-input-text
-      v-model:value="textFromUnicode"
+      :value="textFromUnicode"
       :label="$t('tools.text-to-unicode.unicodeToTextOutputLabel')"
       multiline
       raw-text
@@ -61,7 +72,7 @@ const { copy: copyText } = useCopy({ source: textFromUnicode });
       test-id="unicode-to-text-output"
     />
     <div mt-2 flex justify-center>
-      <c-button :disabled="!textFromUnicode" @click="copyText()">
+      <c-button :disabled="!textFromUnicode" :aria-disabled="!textFromUnicode" @click="copyText()">
         {{ $t('tools.text-to-unicode.copyText') }}
       </c-button>
     </div>

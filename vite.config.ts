@@ -20,6 +20,7 @@ import { prerender } from './scripts/vite-plugin-prerender.mjs';
 import { sitemap } from './scripts/vite-plugin-sitemap.mjs';
 import { configDefaults } from 'vitest/config';
 
+const siteUrl = (process.env.SITE_URL ?? 'https://tools.afeiii.com').replace(/\/$/, '');
 const baseUrl = process.env.BASE_URL ?? '/';
 
 // https://vitejs.dev/config/
@@ -60,6 +61,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       strategies: 'generateSW',
+      // Use the precached per-route HTML. Let Pages handle redirects and missing URLs.
+      workbox: { navigateFallback: null },
       manifest: {
         name: '十三月工具箱',
         description: '程序员实用在线工具百宝箱',
@@ -103,8 +106,8 @@ export default defineConfig({
     Unocss(),
     figletFonts(),
     pdfjsAssets(),
-    sitemap({ siteUrl: process.env.SITE_URL ?? 'https://tools.afeiii.com' }),
-    prerender({ siteUrl: process.env.SITE_URL ?? 'https://tools.afeiii.com' }),
+    sitemap({ siteUrl }),
+    prerender({ siteUrl }),
   ],
   base: baseUrl,
   resolve: {
@@ -113,6 +116,7 @@ export default defineConfig({
     },
   },
   define: {
+    'import.meta.env.SITE_URL': JSON.stringify(siteUrl),
     'import.meta.env.PACKAGE_VERSION': JSON.stringify(process.env.npm_package_version),
   },
   test: {

@@ -1,19 +1,10 @@
 import { natoAlphabet } from './text-to-nato-alphabet.constants';
+import { graphemes } from '@/utils/graphemes';
 
-export { textToNatoAlphabet };
-
-function getLetterPositionInAlphabet({ letter }: { letter: string }) {
-  return letter.toLowerCase().charCodeAt(0) - 'a'.charCodeAt(0);
-}
-
-function textToNatoAlphabet({ text }: { text: string }) {
-  return text
-    .split('')
-    .map((character) => {
-      const alphabetIndex = getLetterPositionInAlphabet({ letter: character });
-      const natoWord = natoAlphabet[alphabetIndex];
-
-      return natoWord ?? character;
-    })
-    .join(' ');
+export function textToNatoAlphabet({ text }: { text: string }) {
+  return text.trim().split(/\r\n?|\n/).map(line =>
+    line.trim().split(/\s+/).map(word =>
+      graphemes(word).map(char => /^[a-z]$/i.test(char)
+        ? natoAlphabet[char.toUpperCase().charCodeAt(0) - 65]
+        : char).join(' ')).join('   ')).join('\n');
 }

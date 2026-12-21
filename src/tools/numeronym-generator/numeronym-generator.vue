@@ -10,6 +10,7 @@ const numeronym = computed(() => generateNumeronym(word.value));
   <div flex flex-col items-center gap-4>
     <c-input-text
       v-model:value="word"
+      raw-text :label="$t('tools.numeronym-generator.inputLabel')"
       :placeholder="$t('tools.numeronym-generator.inputPlaceholder')"
       size="large"
       clearable
@@ -19,7 +20,8 @@ const numeronym = computed(() => generateNumeronym(word.value));
     <icon-mdi-arrow-down text-30px />
 
     <input-copyable
-      :value="numeronym"
+      :value="numeronym" :copy-disabled="!numeronym"
+      :label="$t('tools.numeronym-generator.outputLabel')"
       size="large"
       readonly
       :placeholder="$t('tools.numeronym-generator.outputPlaceholder')"

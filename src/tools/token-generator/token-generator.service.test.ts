@@ -3,6 +3,15 @@ import { createToken } from './token-generator.service';
 
 describe('token-generator', () => {
   describe('createToken', () => {
+    it.each([0, -1, 2.5, Number.NaN, Number.POSITIVE_INFINITY])('rejects invalid length %s', (length) => {
+      expect(createToken({ length })).toBe('');
+    });
+
+    it('counts Unicode characters and splits large draws into bounded buffers', () => {
+      expect(createToken({ length: 2, alphabet: '🌿' })).toBe('🌿🌿');
+      expect(createToken({ length: 16385 })).toHaveLength(16385);
+    });
+
     it('should generate an empty string when all params are false', () => {
       const token = createToken({
         withLowercase: false,

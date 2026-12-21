@@ -71,6 +71,19 @@ describe('base64 utils', () => {
     });
   });
 
+  it('checks the chosen alphabet and padding before decoding UTF-8', () => {
+    const url = { makeUrlSafe: true };
+    expect(base64ToText('5Y2B5LiJ5pyI8J-Tpg', url)).toBe('十三月📦');
+    expect(base64ToText('YQ==', url)).toBe('a');
+    for (const text of ['Y!Q', 'YQ=', 'Y=Q', '8J+Tpg==', 'YQ===']) {
+      expect(isValidBase64(text, url)).toBe(false);
+    }
+    expect(base64ToText(' DATA:text/plain;charset=utf-8;BASE64,YQ==\n')).toBe('a');
+    expect(isValidBase64('/w==')).toBe(true);
+    expect(() => base64ToText('/w==')).toThrow();
+    expect(base64ToText(textToBase64('\uFEFFa\n'))).toBe('\uFEFFa\n');
+  });
+
   describe('removePotentialDataAndMimePrefix', () => {
     it('should remove data prefix of string', () => {
       expect(removePotentialDataAndMimePrefix('')).to.eql('');

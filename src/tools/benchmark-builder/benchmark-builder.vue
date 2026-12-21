@@ -1,57 +1,49 @@
 <script setup lang="ts">
 import { Plus, Trash } from '@vicons/tabler';
 import { useStorage } from '@vueuse/core';
-import _ from 'lodash';
 import { useI18n } from 'vue-i18n';
 
-import { arrayToMarkdownTable, computeAverage, computeVariance } from './benchmark-builder.models';
+import { arrayToMarkdownTable, summarize } from './benchmark-builder.models';
 import DynamicValues from './dynamic-values.vue';
 import { useCopy } from '@/composable/copy';
 
 const { t } = useI18n();
 
-const suites = useStorage('benchmark-builder:suites', [
-  { title: 'Suite 1', data: [5, 10] },
-  { title: 'Suite 2', data: [8, 12] },
+interface Suite { title: string; data: (number | null)[] }
+const suites = useStorage<Suite[]>('benchmark-builder:suites', [
+  { title: '', data: [5, 10] },
+  { title: '', data: [8, 12] },
 ]);
-
 const unit = useStorage('benchmark-builder:unit', '');
+const emptySuite = (): Suite => ({ title: '', data: [null] });
+const name = (index: number) => `${t('tools.benchmark-builder.suiteName')} ${index + 1}`;
+const round = (n: number) => n && (n < 0.001 || n >= 1e12) ? n.toExponential(3) : String(Math.round(n * 1000) / 1000);
 
-const round = (v: number) => Math.round(v * 1000) / 1000;
-
+const summaries = computed(() => suites.value.map(({ data }) => summarize(data)));
 const results = computed(() => {
-  return suites.value
-    .map(({ data: dirtyData, title }) => {
-      const data = dirtyData.filter(_.isNumber);
-
-      return {
-        title,
-        size: data.length,
-        mean: computeAverage({ data }),
-        variance: computeVariance({ data }),
-      };
-    })
-    .sort((a, b) => a.mean - b.mean)
-    .map(({ mean, variance, size, title }, index, suites) => {
-      const cleanUnit = unit.value.trim();
-      const bestMean: number = suites[0].mean;
-      const deltaWithBestMean = mean - bestMean;
-      const ratioWithBestMean = bestMean === 0 ? '∞' : round(mean / bestMean);
-
-      const comparisonValues: string
-        = (index !== 0 && bestMean !== mean) ? ` (+${round(deltaWithBestMean)}${cleanUnit} ; x${ratioWithBestMean})` : '';
-
-      return {
-        position: index + 1,
-        title,
-        mean: `${round(mean)}${cleanUnit}${comparisonValues}`,
-        variance: `${round(variance)}${cleanUnit}${cleanUnit ? '²' : ''}`,
-        size,
-      };
-    });
+  const u = unit.value.trim();
+  const rows = summaries.value.flatMap((stats, i) => stats ? [{ ...stats, title: suites.value[i].title.trim() || name(i) }] : [])
+    .sort((a, b) => a.mean - b.mean);
+  return rows.map(({ mean, variance, size, title }, index) => {
+    const best = rows[0].mean;
+    const ratio = best && Number.isFinite(mean / best) ? `, ×${round(mean / best)}` : '';
+    const difference = mean > best ? ` (+${round(mean - best)}${u}${ratio})` : '';
+    return {
+      position: index + 1,
+      title,
+      mean: `${round(mean)}${u}${difference}`,
+      variance: `${round(variance)}${u}${u ? '²' : ''}`,
+      size,
+    };
+  });
 });
 
-const { copy } = useCopy({ createToast: false });
+function reset() {
+  suites.value = [emptySuite(), emptySuite()];
+  unit.value = '';
+}
+
+const { copy } = useCopy({ text: () => t('common.copied') });
 
 const header = computed(() => ({
   position: t('tools.benchmark-builder.headers.position'),
@@ -82,44 +74,44 @@ function copyAsBulletList() {
 </script>
 
 <template>
-  <n-scrollbar style="flex: 1" x-scrollable>
-    <div mb-5 flex flex-1 flex-nowrap justify-center gap-12px>
-      <div v-for="(suite, index) of suites" :key="index">
-        <c-card style="width: 294px">
-          <c-input-text
-            v-model:value="suite.title"
-            label-position="left"
-            :label="$t('tools.benchmark-builder.suiteName')"
-            :placeholder="$t('tools.benchmark-builder.suiteNamePlaceholder')"
-            clearable
-          />
+  <div mb-5 w-full flex flex-wrap justify-center gap-12px>
+    <div v-for="(suite, index) of suites" :key="index" style="width: 294px; max-width: 100%">
+      <c-card>
+        <c-input-text
+          v-model:value="suite.title"
+          :label="$t('tools.benchmark-builder.suiteName')"
+          :placeholder="name(index)"
+          clearable
+        />
 
-          <n-divider />
-          <n-form-item :label="$t('tools.benchmark-builder.suiteValues')" :show-feedback="false">
-            <DynamicValues v-model:values="suite.data" />
-          </n-form-item>
-        </c-card>
-
-        <div flex justify-center>
-          <c-button v-if="suites.length > 1" variant="text" @click="suites.splice(index, 1)">
-            <n-icon :component="Trash" depth="3" mr-2 size="18" />
-            {{ $t('tools.benchmark-builder.deleteSuite') }}
-          </c-button>
-          <c-button
-            variant="text"
-            @click="suites.splice(index + 1, 0, { data: [0], title: `Suite ${suites.length + 1}` })"
-          >
-            <n-icon :component="Plus" depth="3" mr-2 size="18" />
-            {{ $t('tools.benchmark-builder.addSuite') }}
-          </c-button>
+        <n-divider />
+        <n-form-item :label="$t('tools.benchmark-builder.suiteValues')" :show-feedback="false">
+          <DynamicValues v-model:values="suite.data" :group="suite.title || name(index)" />
+        </n-form-item>
+        <div v-if="!summaries[index]" role="status" mt-2>
+          {{ $t('tools.benchmark-builder.excluded') }}
         </div>
+      </c-card>
+
+      <div flex justify-center>
+        <c-button v-if="suites.length > 1" variant="text" @click="suites.splice(index, 1)">
+          <n-icon :component="Trash" depth="3" mr-2 size="18" />
+          {{ $t('tools.benchmark-builder.deleteSuite') }}
+        </c-button>
+        <c-button
+          variant="text"
+          @click="suites.splice(index + 1, 0, emptySuite())"
+        >
+          <n-icon :component="Plus" depth="3" mr-2 size="18" />
+          {{ $t('tools.benchmark-builder.addSuite') }}
+        </c-button>
       </div>
     </div>
-  </n-scrollbar>
+  </div>
 
-  <div style="flex: 0 0 100%">
+  <div min-w-0 w-full>
     <div style="max-width: 600px; margin: 0 auto">
-      <div mx-auto max-w-sm flex justify-center gap-3>
+      <div mx-auto max-w-sm flex flex-wrap justify-center gap-3>
         <c-input-text
           v-model:value="unit"
           :placeholder="$t('tools.benchmark-builder.unitPlaceholder')"
@@ -128,22 +120,17 @@ function copyAsBulletList() {
           mb-4
         />
 
-        <c-button
-          @click="
-            suites = [
-              { title: 'Suite 1', data: [] },
-              { title: 'Suite 2', data: [] },
-            ]
-          "
-        >
+        <c-button data-test-id="reset" @click="reset">
           {{ $t('tools.benchmark-builder.resetSuites') }}
         </c-button>
       </div>
 
-      <c-table :data="results" :headers="header" />
+      <div v-if="results.length" data-test-id="results" overflow-x-auto>
+        <c-table :description="t('tools.benchmark-builder.title')" :data="results" :headers="header" />
+      </div>
 
-      <div mt-5 flex justify-center gap-3>
-        <c-button @click="copyAsMarkdown()">
+      <div v-if="results.length" mt-5 flex flex-wrap justify-center gap-3>
+        <c-button data-test-id="markdown" @click="copyAsMarkdown()">
           {{ $t('tools.benchmark-builder.copyMarkdown') }}
         </c-button>
         <c-button @click="copyAsBulletList()">
@@ -153,3 +140,19 @@ function copyAsBulletList() {
     </div>
   </div>
 </template>
+
+<style scoped>
+:deep(th), :deep(td) {
+  padding: 10px 7px;
+  overflow-wrap: anywhere;
+}
+:deep(th) {
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  :deep(th), :deep(td) {
+    padding: 9px 4px;
+    font-size: 12px;
+  }
+}
+</style>

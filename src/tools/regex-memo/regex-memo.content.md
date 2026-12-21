@@ -2,7 +2,7 @@
 
 Expression | Description
 :--|:--
-`.` or `[^\n\r]` | any character *excluding* a newline or carriage return
+`.` | Skips LF, CR, U+2028 and U+2029 by default. The `s` flag includes them.
 `[A-Za-z]` | alphabet
 `[a-z]` | lowercase alphabet
 `[A-Z]` | uppercase alphabet
@@ -17,11 +17,11 @@ Expression | Description
 
 Expression | Description
 :--|:--
-` ` | space
+`\x20` | one ordinary space
 `\t` | tab
 `\n` | newline
 `\r` | carriage return
-`\s` | space, tab, newline or carriage return
+`\s` | whitespace or a line terminator, including non-breaking spaces
 
 ### Character set
 
@@ -45,7 +45,7 @@ Expression | Description
 `\.` | period
 `\^` | caret
 `\$` | dollar sign
-`\|` | pipe
+`\x7C` | pipe
 `\\` | back slash
 `\/` | forward slash
 `\(` | opening bracket
@@ -63,7 +63,7 @@ Expression | Description
 `\]` | closing square bracket
 
 - A `^` must be escaped only if it occurs immediately after the opening `[` of the character set.
-- A `-` must be escaped only if it occurs between two alphabets or two digits.
+- A hyphen can define a range in a character class. To match it literally, escape it or place it last.
 
 ### Quantifiers
 
@@ -82,8 +82,8 @@ Expression | Description
 
 Expression | Description
 :--|:--
-`^` | start of string
-`$` | end of string
+`^` | start of input, or start of a line with `m`
+`$` | end of input, or end of a line with `m`
 `\b` | word boundary
 
 - How word boundary matching works:
@@ -109,10 +109,7 @@ Expression | Description
 `(?:foo)` | non-capturing group; match `foo` but *without* capturing `foo`
 `(foo)bar\1` | `\1` is a backreference to the 1st capturing group; match `foobarfoo`
 
-- Capturing groups are only relevant in the following methods:
-    - `string.match(regexp)`
-    - `string.matchAll(regexp)`
-    - `string.replace(regexp, callback)`
+- Use `exec()` or `matchAll()` to read capture groups. With `g`, `match()` returns whole matches only. A RegExp passed to `matchAll()` needs `g`.
 - `\N` is a backreference to the `Nth` capturing group. Capturing groups are numbered starting from 1.
 
 ## References and tools

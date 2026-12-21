@@ -1,99 +1,121 @@
 <script setup lang="ts">
-import _ from 'lodash';
-
 import { useMediaRecorder } from './useMediaRecorder';
 
 interface Media { type: 'image' | 'video'; value: string; createdAt: Date }
-
-const {
-  videoInputs: cameras,
-  audioInputs: microphones,
-  permissionGranted,
-  isSupported,
-  ensurePermissions,
-} = useDevicesList({
-  requestPermissions: false,
-  constraints: { video: true, audio: true },
-  onUpdated() {
-    refreshCurrentDevices();
-  },
-});
-
+const devices = navigator.mediaDevices;
+const isSupported = !!devices?.getUserMedia;
+const cameras = ref<MediaDeviceInfo[]>([]);
+const microphones = ref<MediaDeviceInfo[]>([]);
+const currentCamera = ref('');
+const currentMicrophone = ref('');
+const permissionGranted = ref(false);
+const busy = ref(false);
+const error = ref('');
+const ready = ref(false);
 const video = ref<HTMLVideoElement>();
+const stream = shallowRef<MediaStream>();
 const medias = ref<Media[]>([]);
-const currentCamera = ref(cameras.value[0]?.deviceId);
-const currentMicrophone = ref(microphones.value[0]?.deviceId);
-const permissionCannotBePrompted = ref(false);
+let disposed = false;
 
-const {
-  stream,
-  start,
-  stop,
-  enabled: isMediaStreamAvailable,
-} = useUserMedia({
-  constraints: computed(() => ({
-    video: { deviceId: currentCamera.value },
-    ...(currentMicrophone.value ? { audio: { deviceId: currentMicrophone.value } } : {}),
-  })),
-  autoSwitch: true,
-});
-
-const {
-  isRecordingSupported,
-  onRecordAvailable,
-  startRecording,
-  stopRecording,
-  pauseRecording,
-  recordingState,
-  resumeRecording,
-} = useMediaRecorder({
-  stream,
-});
-
-onRecordAvailable((value) => {
-  medias.value.unshift({ type: 'video', value, createdAt: new Date() });
-});
-
-function refreshCurrentDevices() {
-  if (_.isNil(currentCamera) || !cameras.value.find(i => i.deviceId === currentCamera.value)) {
-    currentCamera.value = cameras.value[0]?.deviceId;
+function saveMedia(type: Media['type'], blob: Blob | null) {
+  if (disposed) {
+    return;
   }
+  if (!blob) {
+    error.value = 'captureFailed';
+    return;
+  }
+  medias.value.unshift({ type, value: URL.createObjectURL(blob), createdAt: new Date() });
+}
 
-  if (_.isNil(microphones) || !microphones.value.find(i => i.deviceId === currentMicrophone.value)) {
-    currentMicrophone.value = microphones.value[0]?.deviceId;
+const {
+  isRecordingSupported, startRecording, stopRecording, pauseRecording, recordingState, resumeRecording,
+} = useMediaRecorder(stream, blob => saveMedia('video', blob), () => { error.value = 'captureFailed'; });
+
+function stop() {
+  stopRecording();
+  stream.value?.getTracks().forEach(track => track.stop());
+  stream.value = undefined;
+  ready.value = false;
+}
+
+async function refreshDevices() {
+  const list = await devices.enumerateDevices?.().catch(() => []) ?? [];
+  cameras.value = list.filter(d => d.kind === 'videoinput' && d.deviceId);
+  microphones.value = list.filter(d => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default');
+  if (!cameras.value.some(d => d.deviceId === currentCamera.value)) {
+    currentCamera.value = '';
+  }
+  if (!microphones.value.some(d => d.deviceId === currentMicrophone.value)) {
+    currentMicrophone.value = '';
+  }
+}
+
+async function openCamera(preview: boolean) {
+  if (busy.value || stream.value) {
+    return;
+  }
+  busy.value = true;
+  error.value = '';
+  let source: MediaStream | undefined;
+  try {
+    const mic = currentMicrophone.value;
+    source = await devices.getUserMedia({
+      video: currentCamera.value ? { deviceId: { exact: currentCamera.value } } : true,
+      audio: mic && mic !== 'default' ? { deviceId: { exact: mic } } : !!mic,
+    });
+    await refreshDevices();
+    if (disposed) {
+      return;
+    }
+    permissionGranted.value = true;
+    if (preview) {
+      stream.value = source;
+      for (const track of source.getTracks()) {
+        track.onended = () => {
+          if (stream.value === source) {
+            stop();
+            error.value = 'unavailable';
+          }
+        };
+      }
+    }
+  }
+  catch (e) {
+    error.value = e instanceof DOMException && e.name === 'NotAllowedError' ? 'permissionBlocked' : 'unavailable';
+    if (preview) {
+      await refreshDevices();
+    }
+  }
+  finally {
+    if (source !== stream.value) {
+      source?.getTracks().forEach(track => track.stop());
+    }
+    busy.value = false;
   }
 }
 
 function takeScreenshot() {
-  if (!video.value) {
-    return;
+  const frame = video.value;
+  if (frame?.videoWidth && frame.videoHeight && ready.value) {
+    const canvas = document.createElement('canvas');
+    canvas.width = frame.videoWidth;
+    canvas.height = frame.videoHeight;
+    canvas.getContext('2d')?.drawImage(frame, 0, 0);
+    canvas.toBlob(blob => saveMedia('image', blob), 'image/png');
   }
-
-  const canvas = document.createElement('canvas');
-  canvas.width = video.value.videoWidth;
-  canvas.height = video.value.videoHeight;
-  canvas.getContext('2d')?.drawImage(video.value, 0, 0);
-  const image = canvas.toDataURL('image/png');
-
-  medias.value.unshift({ type: 'image', value: image, createdAt: new Date() });
 }
 
-watchEffect(() => {
-  if (video.value && stream.value) {
-    video.value.srcObject = stream.value;
-  }
+function removeMedia(index: number) {
+  URL.revokeObjectURL(medias.value[index].value);
+  medias.value.splice(index, 1);
+}
+
+onBeforeUnmount(() => {
+  disposed = true;
+  stop();
+  medias.value.forEach(media => URL.revokeObjectURL(media.value));
 });
-
-onBeforeUnmount(() => stop());
-
-async function requestPermissions() {
-  try {
-    await ensurePermissions();
-  }
-  catch (e) {
-    permissionCannotBePrompted.value = true;
-  }
-}
 
 function downloadMedia({ type, value, createdAt }: Media) {
   const link = document.createElement('a');
@@ -104,65 +126,53 @@ function downloadMedia({ type, value, createdAt }: Media) {
 </script>
 
 <template>
-  <div>
+  <div min-w-0 w-full>
+    <c-alert v-if="error" role="alert" mb-3>
+      {{ $t(`tools.camera-recorder.${error}`) }}
+    </c-alert>
     <c-card v-if="!isSupported">
       {{ $t('tools.camera-recorder.notSupported') }}
     </c-card>
-
     <c-card v-else-if="!permissionGranted" text-center>
       {{ $t('tools.camera-recorder.permissionNeeded') }}
-
-      <c-alert v-if="permissionCannotBePrompted" mt-4 text-left>
-        {{ $t('tools.camera-recorder.permissionBlocked') }}
-      </c-alert>
-
-      <div v-else mt-4 flex justify-center>
-        <c-button @click="requestPermissions">
+      <div mt-4 flex justify-center>
+        <c-button :disabled="busy" :aria-disabled="busy" data-test-id="grant" @click="openCamera(false)">
           {{ $t('tools.camera-recorder.grantPermission') }}
         </c-button>
       </div>
     </c-card>
-
     <c-card v-else>
-      <div flex flex-col gap-2>
-        <c-select
-          v-model:value="currentCamera"
-          label-position="left"
-          label-width="80px"
-          :label="$t('tools.camera-recorder.videoLabel')"
-          :options="cameras.map(({ deviceId, label }) => ({ value: deviceId, label }))"
-          :placeholder="$t('tools.camera-recorder.selectCamera')"
-        />
-        <c-select
-          v-if="currentMicrophone && microphones.length > 0"
-          v-model:value="currentMicrophone"
-          :label="$t('tools.camera-recorder.audioLabel')"
-          label-position="left"
-          label-width="80px"
-          :options="microphones.map(({ deviceId, label }) => ({ value: deviceId, label }))"
-          :placeholder="$t('tools.camera-recorder.selectMicrophone')"
-        />
-      </div>
-
-      <div v-if="!isMediaStreamAvailable" mt-3 flex justify-center>
-        <c-button type="primary" @click="start">
+      <div v-if="!stream" flex flex-col gap-3>
+        <label>
+          {{ $t('tools.camera-recorder.videoLabel') }}
+          <select v-model="currentCamera" :disabled="busy" w-full>
+            <option value="">{{ $t('tools.camera-recorder.defaultCamera') }}</option>
+            <option v-for="(d, i) in cameras" :key="d.deviceId" :value="d.deviceId">{{ d.label || i + 1 }}</option>
+          </select>
+        </label>
+        <label>
+          {{ $t('tools.camera-recorder.audioLabel') }}
+          <select v-model="currentMicrophone" :disabled="busy" data-test-id="audio" w-full>
+            <option value="">{{ $t('tools.camera-recorder.silent') }}</option>
+            <option value="default">{{ $t('tools.camera-recorder.defaultMic') }}</option>
+            <option v-for="(d, i) in microphones" :key="d.deviceId" :value="d.deviceId">{{ d.label || i + 1 }}</option>
+          </select>
+        </label>
+        <c-button :disabled="busy" :aria-disabled="busy" type="primary" data-test-id="open" @click="openCamera(true)">
           {{ $t('tools.camera-recorder.startWebcam') }}
         </c-button>
       </div>
 
       <div v-else>
-        <div my-2>
-          <video ref="video" autoplay controls playsinline max-h-full w-full />
-        </div>
-
-        <div flex items-center justify-between gap-2>
-          <c-button :disabled="!isMediaStreamAvailable" @click="takeScreenshot">
+        <video ref="video" :srcObject.prop="stream" autoplay muted playsinline max-h-full w-full @loadeddata="ready = true" />
+        <div flex flex-wrap items-center justify-center gap-2>
+          <c-button data-test-id="photo" :aria-disabled="!ready" :disabled="!ready" @click="takeScreenshot">
             <span mr-2> <icon-mdi-camera /></span>
             {{ $t('tools.camera-recorder.takeScreenshot') }}
           </c-button>
 
-          <div v-if="isRecordingSupported" flex justify-center gap-2>
-            <c-button v-if="recordingState === 'stopped'" @click="startRecording">
+          <div v-if="isRecordingSupported" flex flex-wrap justify-center gap-2>
+            <c-button v-if="recordingState === 'stopped'" :disabled="!ready" :aria-disabled="!ready" data-test-id="record" @click="error = ''; startRecording()">
               <span mr-2> <icon-mdi-video /></span>
               {{ $t('tools.camera-recorder.startRecording') }}
             </c-button>
@@ -177,7 +187,7 @@ function downloadMedia({ type, value, createdAt }: Media) {
               {{ $t('tools.camera-recorder.resumeRecording') }}
             </c-button>
 
-            <c-button v-if="recordingState !== 'stopped'" type="error" @click="stopRecording">
+            <c-button v-if="recordingState !== 'stopped'" data-test-id="stop" :aria-disabled="recordingState === 'saving'" :disabled="recordingState === 'saving'" type="error" @click="stopRecording">
               <span mr-2> <icon-mdi-record /></span>
               {{ $t('tools.camera-recorder.stopRecording') }}
             </c-button>
@@ -185,27 +195,30 @@ function downloadMedia({ type, value, createdAt }: Media) {
           <div v-else italic op-60>
             {{ $t('tools.camera-recorder.recordingNotSupported') }}
           </div>
+          <c-button data-test-id="close" @click="stop">
+            {{ $t('tools.camera-recorder.close') }}
+          </c-button>
         </div>
       </div>
     </c-card>
 
-    <div grid grid-cols-2 mt-5 gap-2>
-      <c-card v-for="({ type, value, createdAt }, index) in medias" :key="index">
-        <img v-if="type === 'image'" :src="value" max-h-full w-full alt="screenshot">
+    <div grid grid-cols-1 mt-5 gap-2 sm:grid-cols-2>
+      <c-card v-for="({ type, value, createdAt }, index) in medias" :key="value" min-w-0>
+        <img v-if="type === 'image'" :src="value" max-h-full w-full :alt="$t('tools.camera-recorder.alt')">
 
-        <video v-else :src="value" controls max-h-full w-full />
+        <video v-else :src="value" preload="auto" playsinline controls max-h-full w-full @error="error = 'playbackFailed'" />
 
-        <div flex items-center justify-between>
+        <div flex flex-wrap items-center justify-between>
           <div font-bold>
             {{ type === 'image' ? $t('tools.camera-recorder.screenshot') : $t('tools.camera-recorder.video') }}
           </div>
 
           <div flex gap-2>
-            <c-button @click="downloadMedia({ type, value, createdAt })">
+            <c-button :aria-label="$t('tools.camera-recorder.download')" data-test-id="download" @click="downloadMedia({ type, value, createdAt })">
               <icon-mdi-download />
             </c-button>
 
-            <c-button @click="medias = medias.filter((_ignored, i) => i !== index)">
+            <c-button :aria-label="$t('tools.camera-recorder.remove')" data-test-id="remove" @click="removeMedia(index)">
               <icon-mdi-delete-outline />
             </c-button>
           </div>
@@ -214,3 +227,17 @@ function downloadMedia({ type, value, createdAt }: Media) {
     </div>
   </div>
 </template>
+
+<style scoped>
+select {
+  background: transparent;
+  color: inherit;
+  border: 1px solid #8888;
+  padding: 8px;
+  border-radius: 6px;
+}
+option {
+  color: CanvasText;
+  background: Canvas;
+}
+</style>

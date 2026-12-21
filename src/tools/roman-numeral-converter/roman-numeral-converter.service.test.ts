@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { arabicToRoman } from './roman-numeral-converter.service';
+import { arabicToRoman, convertIntegerInput, romanToArabic } from './roman-numeral-converter.service';
 
 describe('roman-numeral-converter', () => {
+  it('rejects fractions, empty strings and nonstandard subtractive forms', () => {
+    expect(convertIntegerInput('4.5')).toBe('');
+    expect(convertIntegerInput(' 1994 ')).toBe('MCMXCIV');
+    expect(romanToArabic('  ')).toBeNull();
+    expect(romanToArabic('IC')).toBeNull();
+    expect(romanToArabic('IIII')).toBeNull();
+    expect(romanToArabic(' mcmxciv ')).toBe(1994);
+  });
+
+  it('round trips all supported integers', () => {
+    for (let n = 1; n <= 3999; n++) {
+      expect(romanToArabic(arabicToRoman(n))).toBe(n);
+    }
+  });
+
   describe('arabicToRoman', () => {
     it('should convert numbers lower than 1 to empty string', () => {
       expect(arabicToRoman(-100)).toEqual('');

@@ -1,13 +1,6 @@
 <script setup lang="ts">
 import { IconHeart } from '@tabler/icons-vue';
-import { useHead } from '@vueuse/head';
 import { NIcon } from 'naive-ui';
-
-const { t } = useI18n();
-
-useHead(computed(() => ({
-  title: `${t('supportPage.title')} - ${t('brand.name')}`,
-})));
 </script>
 
 <template>

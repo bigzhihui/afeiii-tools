@@ -1,76 +1,72 @@
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core';
-import { useI18n } from 'vue-i18n';
-
-import InputCopyable from '../../components/InputCopyable.vue';
+import InputCopyable from '@/components/InputCopyable.vue';
 
 const { t } = useI18n();
+const pad = ref<HTMLInputElement>();
+const event = ref<{ key: string; code: string; keycode: string; location: string; modifiers: string }>();
 
-const event = ref<KeyboardEvent>();
+function clearPad() {
+  if (pad.value) {
+    pad.value.value = '';
+  }
+}
 
 useEventListener(document, 'keydown', (e) => {
-  event.value = e;
-});
-
-const fields = computed(() => {
-  if (!event.value) {
-    return [];
+  // Navigation, copying results and typing in the site search must not overwrite the sample.
+  if (e.target !== document.body && e.target !== pad.value) {
+    return;
   }
-
-  return [
-    {
-      label: t('tools.keycode-info.key'),
-      value: event.value.key,
-      placeholder: ' ',
-    },
-    {
-      label: t('tools.keycode-info.keycode'),
-      value: String(event.value.keyCode),
-      placeholder: ' ',
-    },
-    {
-      label: t('tools.keycode-info.code'),
-      value: event.value.code,
-      placeholder: ' ',
-    },
-    {
-      label: t('tools.keycode-info.location'),
-      value: String(event.value.location),
-      placeholder: ' ',
-    },
-
-    {
-      label: t('tools.keycode-info.modifiers'),
-      value: [
-        event.value.metaKey && 'Meta',
-        event.value.shiftKey && 'Shift',
-        event.value.ctrlKey && 'Ctrl',
-        event.value.altKey && 'Alt',
-      ]
-        .filter(Boolean)
-        .join(' + '),
-      placeholder: t('tools.keycode-info.none'),
-    },
-  ];
+  if (e.key === 'Tab' && e.target === pad.value) {
+    return;
+  }
+  event.value = {
+    key: e.key,
+    code: e.code,
+    keycode: String(e.keyCode),
+    location: String(e.location),
+    modifiers: [e.metaKey && 'Meta', e.shiftKey && 'Shift', e.ctrlKey && 'Ctrl', e.altKey && 'Alt'].filter(Boolean).join(' + '),
+  };
 });
 </script>
 
 <template>
-  <div>
-    <c-card mb-5 text-center important:py-12>
-      <div v-if="event" mb-2 text-3xl>
-        {{ event.key }}
+  <div flex flex-col gap-3>
+    <label>
+      {{ t('tools.keycode-info.pressKeyHint') }}
+      <input
+        ref="pad" data-test-id="pad" type="text" autocomplete="off" autocapitalize="off" :spellcheck="false"
+        :placeholder="t('tools.keycode-info.placeholder')" @input="clearPad"
+      >
+    </label>
+    <template v-if="event">
+      <div text-center text-2xl role="status">
+        {{ event.key === ' ' ? t('tools.keycode-info.space') : event.key }}
       </div>
-      <span lh-1 op-70>
-        {{ t('tools.keycode-info.pressKeyHint') }}
-      </span>
-    </c-card>
-
-    <n-input-group v-for="({ label, value, placeholder }, i) of fields" :key="i" style="margin-bottom: 5px">
-      <n-input-group-label style="flex: 0 0 160px">
-        {{ label }}
-      </n-input-group-label>
-      <InputCopyable :value="value" readonly :placeholder="placeholder" />
-    </n-input-group>
+      <template v-for="(value, field) in event" :key="field">
+        <InputCopyable
+          v-if="value" :value="value" :test-id="field" readonly
+          :label="t(`tools.keycode-info.${field}`) + (value === ' ' ? t('tools.keycode-info.space') : '')"
+        />
+        <div v-else>
+          {{ t(`tools.keycode-info.${field}`) }} — {{ t('tools.keycode-info.none') }}
+        </div>
+      </template>
+    </template>
   </div>
 </template>
+
+<style scoped>
+input {
+  display: block;
+  margin-top: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #8888;
+  border-radius: 6px;
+  font: inherit;
+}
+</style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { tryOnBeforeUnmount, useVModel } from '@vueuse/core';
+import { tryOnBeforeUnmount } from '@vueuse/core';
 import { Editor, EditorContent } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import { useThemeVars } from 'naive-ui';
@@ -8,14 +8,27 @@ import MenuBar from './menu-bar.vue';
 const props = defineProps<{ html: string }>();
 const emit = defineEmits(['update:html']);
 const themeVars = useThemeVars();
-const html = useVModel(props, 'html', emit);
+const { t, locale } = useI18n();
 
 const editor = new Editor({
-  content: html.value,
+  content: props.html,
   extensions: [StarterKit],
 });
 
-editor.on('update', ({ editor }) => emit('update:html', editor.getHTML()));
+function syncSource() {
+  emit('update:html', editor.isEmpty ? '' : editor.getHTML());
+}
+editor.on('update', syncSource);
+onMounted(syncSource);
+watch(() => props.html, (value) => {
+  if (value !== (editor.isEmpty ? '' : editor.getHTML())) {
+    editor.commands.setContent(value, false);
+    syncSource();
+  }
+});
+watch(locale, () => {
+  editor.setOptions({ editorProps: { attributes: { 'role': 'textbox', 'aria-multiline': 'true', 'aria-label': t('tools.html-wysiwyg-editor.input') } } });
+}, { immediate: true });
 
 tryOnBeforeUnmount(() => {
   editor.destroy();
@@ -27,7 +40,7 @@ tryOnBeforeUnmount(() => {
     <MenuBar class="editor-header" :editor="editor" />
     <n-divider style="margin-top: 0" />
 
-    <div px8 pb6>
+    <div px4 pb6>
       <EditorContent class="editor-content" :editor="editor" />
     </div>
   </c-card>
@@ -41,6 +54,8 @@ tryOnBeforeUnmount(() => {
 
 <style scoped lang="less">
 ::v-deep(.ProseMirror) {
+  min-height: 130px;
+  overflow-wrap: anywhere;
   > * + * {
     margin-top: 0.75em;
   }
@@ -71,6 +86,7 @@ tryOnBeforeUnmount(() => {
   }
 
   pre {
+    white-space: pre-wrap;
     background: v-bind('themeVars.codeColor');
     font-family: monospace;
     padding: 0.75rem 1rem;

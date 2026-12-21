@@ -1,62 +1,72 @@
 <script setup lang="ts">
-import verifyPDF from 'pdf-signature-reader';
-import { useI18n } from 'vue-i18n';
-import type { SignatureInfo } from './pdf-signature-checker.types';
+import { checkSignatures } from './pdf-signature-checker.service';
+import type { SignatureResult } from './pdf-signature-checker.service';
+import PdfExample from '@/components/PdfExample.vue';
 import { formatBytes } from '@/utils/convert';
 
 const { t } = useI18n();
+const result = shallowRef<SignatureResult | null>(null);
+const file = shallowRef<File | null>(null);
+let version = 0;
 
-const signatures = ref<SignatureInfo[]>([]);
-const status = ref<'idle' | 'parsed' | 'error' | 'loading'>('idle');
-const file = ref<File | null>(null);
+function clear() {
+  version++;
+  file.value = null;
+  result.value = null;
+}
 
-async function onVerifyClicked(uploadedFile: File) {
-  file.value = uploadedFile;
-  const fileBuffer = await uploadedFile.arrayBuffer();
+onBeforeUnmount(clear);
 
-  status.value = 'loading';
+async function check(selected: File) {
+  clear();
+  const current = version;
+  file.value = selected;
   try {
-    const { signatures: parsedSignatures } = verifyPDF(fileBuffer);
-    signatures.value = parsedSignatures;
-    status.value = 'parsed';
+    const bytes = await selected.arrayBuffer();
+    if (version !== current) {
+      return;
+    }
+    const next = await checkSignatures(bytes);
+    if (version === current) {
+      result.value = next;
+    }
   }
-  catch (e) {
-    signatures.value = [];
-    status.value = 'error';
+  catch {
+    if (version === current) {
+      result.value = { status: 'invalid' };
+    }
   }
 }
 </script>
 
 <template>
-  <div style="flex: 0 0 100%">
-    <div mx-auto max-w-600px>
-      <c-file-upload :title="t('tools.pdf-signature-checker.uploadTitle')" accept=".pdf" @file-upload="onVerifyClicked" />
-
-      <c-card v-if="file" mt-4 flex gap-2>
-        <div font-bold>
-          {{ file.name }}
-        </div>
-
-        <div>
-          {{ formatBytes(file.size) }}
-        </div>
-      </c-card>
-
-      <div v-if="status === 'error'">
-        <c-alert mt-4>
-          {{ t('tools.pdf-signature-checker.noSignatures') }}
-        </c-alert>
+  <div min-w-0 w-full>
+    <c-card>
+      <c-file-upload :title="t('tools.pdf-signature-checker.uploadTitle')" accept="application/pdf,.pdf" @file-upload="check" />
+      <PdfExample v-if="!file" kind="unsigned" @sample="check($event[0])" />
+      <p mb-0 text-sm>
+        {{ t('tools.pdf-signature-checker.notice') }}
+      </p>
+    </c-card>
+    <c-card v-if="file" mt-4>
+      <div flex flex-wrap items-center justify-between gap-2>
+        <span min-w-0 break-all>{{ file.name }} · {{ formatBytes(file.size) }}</span>
+        <c-button data-test-id="clear" size="small" @click="clear">
+          {{ t('tools.pdf-signature-checker.clear') }}
+        </c-button>
       </div>
-    </div>
-  </div>
-
-  <div v-if="status === 'parsed' && signatures.length" style="flex: 0 0 100%" mt-5 flex flex-col gap-4>
-    <div v-for="(signature, index) of signatures" :key="index">
-      <div mb-2 font-bold>
-        {{ t('tools.pdf-signature-checker.signatureCertificates', [index + 1]) }}
+      <div role="status" data-test-id="signature-status" :data-state="result?.status ?? 'loading'" mt-3>
+        {{ t(`tools.pdf-signature-checker.${result?.status ?? 'loading'}`) }}
       </div>
-
-      <pdf-signature-details :signature="signature" />
-    </div>
+    </c-card>
+    <template v-if="result?.status === 'parsed'">
+      <section v-for="(signature, index) of result.signatures" :key="index" mt-4>
+        <h3>{{ t('tools.pdf-signature-checker.signatureCertificates', [index + 1]) }}</h3>
+        <p data-test-id="signature-integrity">
+          {{ t(signature.integrity ? 'tools.pdf-signature-checker.matches' : 'tools.pdf-signature-checker.mismatch') }}
+        </p>
+        <pdf-signature-details :signature="signature" />
+      </section>
+    </template>
   </div>
 </template>

@@ -1,26 +1,15 @@
 <script setup lang="ts">
-import { Netmask } from 'netmask';
+import type { Netmask } from 'netmask';
 import { useStorage } from '@vueuse/core';
 import { ArrowLeft, ArrowRight } from '@vicons/tabler';
-import { getIPClass } from './ipv4-subnet-calculator.models';
-import { withDefaultOnError } from '@/utils/defaults';
-import { isNotThrowing } from '@/utils/boolean';
+import { canMove, getIPClass, hostCount, parseSubnet } from './ipv4-subnet-calculator.models';
 import SpanCopyable from '@/components/SpanCopyable.vue';
 
 const { t } = useI18n();
 
 const ip = useStorage('ipv4-subnet-calculator:ip', '192.168.0.1/24');
 
-const getNetworkInfo = (address: string) => new Netmask(address.trim());
-
-const networkInfo = computed(() => withDefaultOnError(() => getNetworkInfo(ip.value), undefined));
-
-const ipValidationRules = computed(() => [
-  {
-    message: t('tools.ipv4-subnet-calculator.invalidAddress'),
-    validator: (value: string) => isNotThrowing(() => getNetworkInfo(value.trim())),
-  },
-]);
+const networkInfo = computed(() => parseSubnet(ip.value));
 
 const sections = computed<{
   label: string
@@ -56,6 +45,10 @@ const sections = computed<{
         getValue: ({ size }) => String(size),
       },
       {
+        label: t('tools.ipv4-subnet-calculator.sections.hostCount'),
+        getValue: block => String(hostCount(block)),
+      },
+      {
         label: t('tools.ipv4-subnet-calculator.sections.firstAddress'),
         getValue: ({ first }) => first,
       },
@@ -75,11 +68,10 @@ const sections = computed<{
       },
     ]);
 
-function switchToBlock({ count = 1 }: { count?: number }) {
-  const next = networkInfo.value?.next(count);
-
-  if (next) {
-    ip.value = next.toString();
+function switchToBlock(direction: -1 | 1) {
+  const block = networkInfo.value;
+  if (block && canMove(block, direction)) {
+    ip.value = block.next(direction).toString();
   }
 }
 </script>
@@ -90,12 +82,17 @@ function switchToBlock({ count = 1 }: { count?: number }) {
       v-model:value="ip"
       :label="$t('tools.ipv4-subnet-calculator.inputLabel')"
       :placeholder="$t('tools.ipv4-subnet-calculator.inputPlaceholder')"
-      :validation-rules="ipValidationRules"
+      raw-text
+      clearable
+      test-id="subnet"
       mb-4
     />
 
+    <n-alert v-if="ip.trim() && !networkInfo" type="error">
+      {{ t('tools.ipv4-subnet-calculator.invalidAddress') }}
+    </n-alert>
     <div v-if="networkInfo">
-      <n-table>
+      <n-table class="subnet-table">
         <tbody>
           <tr v-for="{ getValue, label, undefinedFallback } in sections" :key="label">
             <td font-bold>
@@ -111,12 +108,12 @@ function switchToBlock({ count = 1 }: { count?: number }) {
         </tbody>
       </n-table>
 
-      <div mt-3 flex items-center justify-between>
-        <c-button @click="switchToBlock({ count: -1 })">
+      <div mt-3 flex flex-wrap items-center justify-between gap-2>
+        <c-button :disabled="!canMove(networkInfo, -1)" :aria-disabled="!canMove(networkInfo, -1)" @click="switchToBlock(-1)">
           <n-icon :component="ArrowLeft" />
           {{ $t('tools.ipv4-subnet-calculator.previousBlock') }}
         </c-button>
-        <c-button @click="switchToBlock({ count: 1 })">
+        <c-button :disabled="!canMove(networkInfo, 1)" :aria-disabled="!canMove(networkInfo, 1)" @click="switchToBlock(1)">
           {{ $t('tools.ipv4-subnet-calculator.nextBlock') }}
           <n-icon :component="ArrowRight" />
         </c-button>
@@ -124,3 +121,14 @@ function switchToBlock({ count = 1 }: { count?: number }) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.subnet-table {
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}
+
+.subnet-table td:first-child {
+  width: 40%;
+}
+</style>

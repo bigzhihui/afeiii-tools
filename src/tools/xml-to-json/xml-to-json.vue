@@ -1,35 +1,16 @@
 <script setup lang="ts">
-import convert from 'xml-js';
-import { useI18n } from 'vue-i18n';
-import { isValidXML } from '../xml-formatter/xml-formatter.service';
-import { withDefaultOnError } from '@/utils/defaults';
-import type { UseValidationRule } from '@/composable/validation';
-
-const { t } = useI18n();
-
-const defaultValue = '<a x="1.234" y="It\'s"/>';
-function transformer(value: string) {
-  return withDefaultOnError(() => {
-    return JSON.stringify(convert.xml2js(value, { compact: true }), null, 2);
-  }, '');
-}
-
-const rules = computed<UseValidationRule<string>[]>(() => [
-  {
-    validator: isValidXML,
-    message: t('tools.xml-to-json.invalidXml'),
-  },
-]);
+import { xmlToJson } from '@/utils/xml-conversion';
+import examples from '@/tool-examples.json';
 </script>
 
 <template>
   <format-transformer
     :input-label="$t('tools.xml-to-json.inputLabel')"
-    :input-default="defaultValue"
+    :input-default="examples['xml-to-json'][0]"
     :input-placeholder="$t('tools.xml-to-json.inputPlaceholder')"
+    :input-error="$t('tools.xml-to-json.invalidXml')"
     :output-label="$t('tools.xml-to-json.outputLabel')"
     output-language="json"
-    :transformer="transformer"
-    :input-validation-rules="rules"
+    :transformer="xmlToJson"
   />
 </template>

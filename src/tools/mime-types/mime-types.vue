@@ -1,102 +1,110 @@
 <script setup lang="ts">
-import { types as extensionToMimeType, extensions as mimeTypeToExtension } from 'mime-types';
-import { useI18n } from 'vue-i18n';
+import { lookupExtensions, lookupMime, mimeEntries, parseExtension, parseMediaType, suggestions } from './mime-types.service';
+import SpanCopyable from '@/components/SpanCopyable.vue';
 
 const { t } = useI18n();
+const mediaType = ref('');
+const filename = ref('');
+const extensions = computed(() => lookupExtensions(mediaType.value));
+const mime = computed(() => lookupMime(filename.value));
+const showTable = ref(false);
 
-const mimeInfos = Object.entries(mimeTypeToExtension).map(([mimeType, extensions]) => ({ mimeType, extensions }));
-
-const mimeToExtensionsOptions = Object.keys(mimeTypeToExtension).map(label => ({ label, value: label }));
-const selectedMimeType = ref(undefined);
-
-const extensionsFound = computed(() => (selectedMimeType.value ? mimeTypeToExtension[selectedMimeType.value] : []));
-
-const extensionToMimeTypeOptions = Object.keys(extensionToMimeType).map((label) => {
-  const extension = `.${label}`;
-
-  return { label: extension, value: label };
-});
-const selectedExtension = ref(undefined);
-
-const mimeTypeFound = computed(() => (selectedExtension.value ? extensionToMimeType[selectedExtension.value] : []));
+function toggleTable(event: Event) {
+  showTable.value = (event.currentTarget as HTMLDetailsElement).open;
+}
 </script>
 
 <template>
-  <c-card>
-    <n-h2 style="margin-bottom: 0">
-      {{ t('tools.mime-types.mimeToExtensionTitle') }}
-    </n-h2>
-    <div style="opacity: 0.8">
-      {{ t('tools.mime-types.mimeToExtensionDesc') }}
-    </div>
-    <c-select
-      v-model:value="selectedMimeType"
-      searchable
-      my-4
-      :options="mimeToExtensionsOptions"
+  <c-card :title="t('tools.mime-types.mimeToExtensionTitle')">
+    <c-input-text
+      v-model:value="mediaType"
+      :label="t('tools.mime-types.mimeToExtensionDesc')"
       :placeholder="t('tools.mime-types.mimeSelectPlaceholder')"
+      test-id="mime-input"
+      raw-text
+      clearable
     />
-
-    <div v-if="extensionsFound.length > 0">
-      {{ t('tools.mime-types.extensionsOfMime', [selectedMimeType]) }}
-      <div style="margin-top: 10px">
-        <n-tag
-          v-for="extension of extensionsFound"
-          :key="extension"
-          round
-          :bordered="false"
-          type="primary"
-          style="margin-right: 10px"
-        >
-          .{{ extension }}
-        </n-tag>
+    <div v-if="extensions.length" role="status" mt-3>
+      {{ t('tools.mime-types.extensionsOfMime', [parseMediaType(mediaType)]) }}
+      <div mt-2 flex flex-wrap gap-3 data-test-id="extensions">
+        <SpanCopyable v-for="ext in extensions" :key="ext" :value="ext" />
+      </div>
+    </div>
+    <div v-else-if="mediaType.trim()" mt-3>
+      <p role="status">
+        {{ t('tools.mime-types.noType') }}
+      </p>
+      <div flex flex-wrap gap-2>
+        <c-button v-for="item in suggestions(parseMediaType(mediaType), 'mime')" :key="item" size="small" class="suggestion" @click="mediaType = item">
+          {{ item }}
+        </c-button>
       </div>
     </div>
   </c-card>
 
-  <c-card>
-    <n-h2 style="margin-bottom: 0">
-      {{ t('tools.mime-types.extensionToMimeTitle') }}
-    </n-h2>
-    <div style="opacity: 0.8">
-      {{ t('tools.mime-types.extensionToMimeDesc') }}
-    </div>
-    <c-select
-      v-model:value="selectedExtension"
-      searchable
-      my-4
-      :options="extensionToMimeTypeOptions"
+  <c-card :title="t('tools.mime-types.extensionToMimeTitle')">
+    <c-input-text
+      v-model:value="filename"
+      :label="t('tools.mime-types.extensionToMimeDesc')"
       :placeholder="t('tools.mime-types.extensionSelectPlaceholder')"
+      test-id="file-input"
+      raw-text
+      clearable
     />
-
-    <div v-if="selectedExtension">
-      {{ t('tools.mime-types.mimeOfExtension', [selectedExtension]) }}
-      <div style="margin-top: 10px">
-        <n-tag round :bordered="false" type="primary" style="margin-right: 10px">
-          {{ mimeTypeFound }}
-        </n-tag>
+    <div v-if="mime" role="status" mt-3>
+      {{ t('tools.mime-types.mimeOfExtension', [parseExtension(filename)]) }}
+      <div mt-2 data-test-id="mime-result">
+        <SpanCopyable :value="mime" />
+      </div>
+    </div>
+    <div v-else-if="filename.trim()" mt-3>
+      <p role="status">
+        {{ t('tools.mime-types.noExtension') }}
+      </p>
+      <div flex flex-wrap gap-2>
+        <c-button v-for="ext in suggestions(parseExtension(filename), 'extension')" :key="ext" size="small" @click="filename = `.${ext}`">
+          .{{ ext }}
+        </c-button>
       </div>
     </div>
   </c-card>
 
-  <div>
-    <n-table>
+  <details @toggle="toggleTable">
+    <summary cursor-pointer>
+      {{ t('tools.mime-types.catalog', [mimeEntries.length]) }}
+    </summary>
+    <n-table v-if="showTable" mt-3 class="mime-table">
       <thead>
         <tr>
-          <th>{{ t('tools.mime-types.tableMimeType') }}</th>
-          <th>{{ t('tools.mime-types.tableExtensions') }}</th>
+          <th scope="col">
+            {{ t('tools.mime-types.tableMimeType') }}
+          </th>
+          <th scope="col">
+            {{ t('tools.mime-types.tableExtensions') }}
+          </th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="{ mimeType, extensions } of mimeInfos" :key="mimeType">
-          <td>{{ mimeType }}</td>
-          <td>
-            <n-tag v-for="extension of extensions" :key="extension" round :bordered="false" style="margin-right: 10px">
-              .{{ extension }}
-            </n-tag>
-          </td>
+        <tr v-for="[type, suffixes] in mimeEntries" :key="type">
+          <td>{{ type }}</td>
+          <td>{{ suffixes.map(ext => `.${ext}`).join(' ') }}</td>
         </tr>
       </tbody>
     </n-table>
-  </div>
+  </details>
 </template>
+
+<style scoped>
+.mime-table {
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}
+
+.suggestion {
+  max-width: 100%;
+  height: auto;
+  padding-block: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+</style>

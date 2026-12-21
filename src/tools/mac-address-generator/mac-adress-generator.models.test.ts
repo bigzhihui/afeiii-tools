@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { generateRandomMacAddress, splitPrefix } from './mac-adress-generator.models';
+import { formatBatch, generateBatch, generateRandomMacAddress, splitPrefix } from './mac-adress-generator.models';
 
 describe('mac-adress-generator models', () => {
+  it('keeps a batch unique even with one free byte, and preserves values when reformatting', () => {
+    const batch = generateBatch('02ABCDEF00', 100);
+    expect(new Set(batch).size).toBe(100);
+    expect(batch.every(mac => /^02ABCDEF00[0-9A-F]{2}$/.test(mac))).toBe(true);
+    expect(formatBatch(batch, '-', true).replace(/-/g, '').toUpperCase()).toBe(batch.join('\n'));
+    expect(generateBatch('', 100).every(mac => /^[0-9A-F][26AE]/.test(mac))).toBe(true);
+    expect(generateBatch('020304050607', 2)).toEqual([]);
+    expect(generateBatch('', 101)).toEqual([]);
+  });
+
   describe('splitPrefix', () => {
     it('a mac address prefix is splitted around non hex characters', () => {
       expect(splitPrefix('')).toEqual([]);

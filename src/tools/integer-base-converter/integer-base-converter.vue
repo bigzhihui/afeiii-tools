@@ -1,123 +1,95 @@
 <script setup lang="ts">
-import InputCopyable from '../../components/InputCopyable.vue';
-import { convertBase } from './integer-base-converter.model';
-import { getErrorMessageIfThrows } from '@/utils/error';
+import { formatInteger, isBase, parseInteger } from './integer-base-converter.model';
+import InputCopyable from '@/components/InputCopyable.vue';
+import { useStyleStore } from '@/stores/style.store';
+import { withDefaultOnError } from '@/utils/defaults';
 
-const inputProps = {
-  'labelPosition': 'left',
-  'labelWidth': '170px',
-  'labelAlign': 'right',
-  'readonly': true,
-  'mb-2': '',
-} as const;
+const styleStore = useStyleStore();
+const alignment = computed(() => styleStore.isSmallScreen
+  ? {}
+  : { labelPosition: 'left', labelWidth: '160px', labelAlign: 'right' } as const);
 
 const input = ref('42');
-const inputBase = ref(10);
-const outputBase = ref(42);
+const inputBase = ref('10');
+const outputBase = ref('36');
 
-function errorlessConvert(...args: Parameters<typeof convertBase>) {
-  try {
-    return convertBase(...args);
-  }
-  catch (err) {
-    return '';
-  }
+function readBase(text: string) {
+  return /^\d+$/.test(text.trim()) ? Number(text) : Number.NaN;
 }
 
-const error = computed(() =>
-  getErrorMessageIfThrows(() =>
-    convertBase({ value: input.value, fromBase: inputBase.value, toBase: outputBase.value }),
-  ),
-);
+const from = computed(() => readBase(inputBase.value));
+const to = computed(() => readBase(outputBase.value));
+const parsed = computed(() => withDefaultOnError(() => parseInteger(input.value, from.value), undefined));
+const outputs = { binary: 2, octal: 8, decimal: 10, hex: 16, base64: 64 };
+
+function result(base: number) {
+  return parsed.value === undefined || !isBase(base) ? '' : formatInteger(parsed.value, base);
+}
 </script>
 
 <template>
-  <div>
-    <c-card>
-      <c-input-text
-        v-model:value="input"
-        :label="$t('tools.integer-base-converter.inputNumber')"
-        :placeholder="$t('tools.integer-base-converter.inputPlaceholder')"
-        label-position="left"
-        label-width="110px"
-        mb-2
-        label-align="right"
-      />
+  <c-card>
+    <c-input-text
+      v-model:value="input"
+      :label="$t('tools.integer-base-converter.inputNumber')"
+      :placeholder="$t('tools.integer-base-converter.inputPlaceholder')"
+      test-id="integer"
+      raw-text
+      clearable
+      mb-2
+      v-bind="alignment"
+    />
+    <c-input-text
+      v-model:value="inputBase"
+      :label="$t('tools.integer-base-converter.inputBase')"
+      :placeholder="$t('tools.integer-base-converter.inputBasePlaceholder')"
+      test-id="from-base"
+      raw-text
+      v-bind="alignment"
+    />
+    <n-alert v-if="!isBase(from)" type="error" mt-3>
+      {{ $t('tools.integer-base-converter.invalidBase') }}
+    </n-alert>
+    <n-alert v-else-if="input.trim() && parsed === undefined" type="error" mt-3>
+      {{ $t('tools.integer-base-converter.invalidNumber', [from]) }}
+    </n-alert>
 
-      <n-form-item
-        :label="$t('tools.integer-base-converter.inputBase')"
-        label-placement="left"
-        label-width="110"
-        :show-feedback="false"
-      >
-        <n-input-number
-          v-model:value="inputBase"
-          max="64"
-          min="2"
-          :placeholder="$t('tools.integer-base-converter.inputBasePlaceholder')"
-          w-full
-        />
-      </n-form-item>
+    <n-divider />
+    <InputCopyable
+      v-for="(base, key) in outputs"
+      :key="key"
+      :test-id="`base-${base}`"
+      :label="$t(`tools.integer-base-converter.${key}`)"
+      :value="result(base)"
+      :copy-disabled="parsed === undefined"
+      placeholder="—"
+      readonly
+      mb-2
+      v-bind="alignment"
+    />
 
-      <n-alert v-if="error" style="margin-top: 25px" type="error">
-        {{ error }}
-      </n-alert>
-      <n-divider />
-
-      <InputCopyable
-        :label="$t('tools.integer-base-converter.binary')"
-        v-bind="inputProps"
-        :value="errorlessConvert({ value: input, fromBase: inputBase, toBase: 2 })"
-        :placeholder="$t('tools.integer-base-converter.binaryPlaceholder')"
-      />
-
-      <InputCopyable
-        :label="$t('tools.integer-base-converter.octal')"
-        v-bind="inputProps"
-        :value="errorlessConvert({ value: input, fromBase: inputBase, toBase: 8 })"
-        :placeholder="$t('tools.integer-base-converter.octalPlaceholder')"
-      />
-
-      <InputCopyable
-        :label="$t('tools.integer-base-converter.decimal')"
-        v-bind="inputProps"
-        :value="errorlessConvert({ value: input, fromBase: inputBase, toBase: 10 })"
-        :placeholder="$t('tools.integer-base-converter.decimalPlaceholder')"
-      />
-
-      <InputCopyable
-        :label="$t('tools.integer-base-converter.hex')"
-        v-bind="inputProps"
-        :value="errorlessConvert({ value: input, fromBase: inputBase, toBase: 16 })"
-        :placeholder="$t('tools.integer-base-converter.hexPlaceholder')"
-      />
-
-      <InputCopyable
-        :label="$t('tools.integer-base-converter.base64')"
-        v-bind="inputProps"
-        :value="errorlessConvert({ value: input, fromBase: inputBase, toBase: 64 })"
-        :placeholder="$t('tools.integer-base-converter.base64Placeholder')"
-      />
-
-      <div flex items-baseline>
-        <n-input-group style="width: 160px; margin-right: 10px">
-          <n-input-group-label> {{ $t('tools.integer-base-converter.custom') }} </n-input-group-label>
-          <n-input-number v-model:value="outputBase" max="64" min="2" />
-        </n-input-group>
-
-        <InputCopyable
-          flex-1
-          v-bind="inputProps"
-          :value="errorlessConvert({ value: input, fromBase: inputBase, toBase: outputBase })"
-          :placeholder="$t('tools.integer-base-converter.customPlaceholder', [outputBase])"
-        />
-      </div>
-    </c-card>
-  </div>
+    <n-divider />
+    <c-input-text
+      v-model:value="outputBase"
+      :label="$t('tools.integer-base-converter.custom')"
+      :placeholder="$t('tools.integer-base-converter.inputBasePlaceholder')"
+      test-id="to-base"
+      raw-text
+      mb-2
+      v-bind="alignment"
+    />
+    <n-alert v-if="!isBase(to)" type="error">
+      {{ $t('tools.integer-base-converter.invalidBase') }}
+    </n-alert>
+    <InputCopyable
+      v-else
+      :value="result(to)"
+      :label="$t('tools.integer-base-converter.customPlaceholder', [to])"
+      :copy-disabled="parsed === undefined"
+      test-id="base-custom"
+      placeholder="—"
+      readonly
+      v-bind="alignment"
+    />
+  </c-card>
 </template>
-
-<style lang="less" scoped>
-.n-input-group:not(:first-child) {
-  margin-top: 5px;
-}
-</style>

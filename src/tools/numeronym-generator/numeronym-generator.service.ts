@@ -1,11 +1,8 @@
-export { generateNumeronym };
+import { graphemes } from '@/utils/graphemes';
 
-function generateNumeronym(word: string): string {
-  const wordLength = word.length;
-
-  if (wordLength <= 3) {
-    return word;
-  }
-
-  return `${word.at(0)}${wordLength - 2}${word.at(-1)}`;
+export function generateNumeronym(input: string) {
+  return input.trim().replace(/\S+/g, (word) => {
+    const letters = graphemes(word);
+    return letters.length <= 3 ? word : `${letters[0]}${letters.length - 2}${letters.at(-1)}`;
+  });
 }

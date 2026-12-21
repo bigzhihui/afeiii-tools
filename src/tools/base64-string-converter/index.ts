@@ -9,5 +9,5 @@ export const tool = defineTool({
   keywords: ['base64', 'converter', 'conversion', 'web', 'data', 'format', 'atob', 'btoa'],
   component: () => import('./base64-string-converter.vue'),
   icon: FileDigit,
-  redirectFrom: ['/file-to-base64', '/base64-converter'],
+  redirectFrom: ['/base64-converter'],
 });

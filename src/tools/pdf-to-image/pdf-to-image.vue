@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { openPdf, renderPage } from './pdf-to-image.pdfjs';
 import { imageFileName, zipFileName, zipImages } from './pdf-to-image.service';
 import type { ImageFormat } from './pdf-to-image.service';
+import PdfExample from '@/components/PdfExample.vue';
 import { useValidation } from '@/composable/validation';
 import { formatBytes } from '@/utils/convert';
 import { downloadBlob } from '@/utils/download';
@@ -26,7 +27,7 @@ interface Result {
 // Kept out of Vue's reactivity: pdf.js objects use private fields, which a
 // reactive proxy would break.
 let pdf: PDFDocumentProxy | null = null;
-let stopRequested = false;
+let revision = 0;
 
 const file = ref<LoadedPdf | null>(null);
 const fileError = ref<'password' | 'invalid' | null>(null);
@@ -78,54 +79,78 @@ const validation = useValidation({
 });
 
 const working = computed(() => progress.value !== null);
-const canConvert = computed(() => (selection.value?.pages.length ?? 0) > 0 && !working.value);
+const canConvert = computed(() => (selection.value?.pages.length ?? 0) > 0 && !working.value && !zipping.value);
 
 function clearResults() {
   results.value.forEach(result => URL.revokeObjectURL(result.url));
   results.value = [];
 }
 
-async function closePdf() {
+function resetConversion() {
+  revision++;
+  progress.value = null;
+  zipping.value = false;
+  failed.value = false;
+  clearResults();
+}
+
+watch([format, dpi, scope, pagesInput], resetConversion, { flush: 'sync' });
+
+function clear() {
+  resetConversion();
+  opening.value = false;
+  file.value = null;
+  fileError.value = null;
   const current = pdf;
   pdf = null;
-  await current?.destroy();
+  current?.destroy().catch(() => {});
 }
 
-async function loadFile(selected: File) {
-  stopRequested = true;
-  failed.value = false;
-  fileError.value = null;
-  file.value = null;
-  clearResults();
-  await closePdf();
-
+async function loadFile(selected: File, sample = false) {
+  clear();
+  scope.value = sample ? 'some' : 'all';
+  pagesInput.value = sample ? '3, 1' : '';
+  format.value = sample ? 'png' : 'jpg';
+  dpi.value = sample ? 72 : 150;
+  const version = revision;
   opening.value = true;
-  const result = await openPdf(new Uint8Array(await selected.arrayBuffer()));
-  opening.value = false;
-
-  if (!result.ok) {
-    fileError.value = result.reason;
-    return;
+  try {
+    const result = await openPdf(new Uint8Array(await selected.arrayBuffer()));
+    if (version !== revision) {
+      if (result.ok) {
+        await result.pdf.destroy();
+      }
+      return;
+    }
+    if (!result.ok) {
+      fileError.value = result.reason;
+      return;
+    }
+    pdf = result.pdf;
+    file.value = { name: selected.name, size: selected.size, pageCount: pdf.numPages };
   }
-
-  pdf = result.pdf;
-  file.value = { name: selected.name, size: selected.size, pageCount: result.pdf.numPages };
+  catch {
+    if (version === revision) {
+      fileError.value = 'invalid';
+    }
+  }
+  finally {
+    if (version === revision) {
+      opening.value = false;
+    }
+  }
 }
 
-async function clear() {
-  stopRequested = true;
-  file.value = null;
-  fileError.value = null;
-  failed.value = false;
-  clearResults();
-  await closePdf();
+function stop() {
+  revision++;
+  progress.value = null;
 }
 
 onBeforeUnmount(clear);
 
 async function convert() {
   const current = pdf;
-  if (!current || !file.value || !selection.value) {
+  if (!current || !file.value || !selection.value || !canConvert.value) {
     return;
   }
 
@@ -134,18 +159,18 @@ async function convert() {
 
   clearResults();
   failed.value = false;
-  stopRequested = false;
+  const version = ++revision;
   progress.value = { done: 0, total: pages.length };
 
   try {
     for (const [index, page] of pages.entries()) {
       // Stopped, or another file was chosen meanwhile.
-      if (stopRequested || current !== pdf) {
+      if (version !== revision) {
         break;
       }
 
       const blob = await renderPage(current, page, { dpi: dpi.value, format: format.value });
-      if (current !== pdf) {
+      if (version !== revision) {
         break;
       }
 
@@ -154,34 +179,47 @@ async function convert() {
     }
   }
   catch {
-    // A file closed mid-way is not a failure worth reporting.
-    failed.value = current === pdf;
+    if (version === revision) {
+      failed.value = true;
+    }
   }
   finally {
-    progress.value = null;
+    if (version === revision) {
+      progress.value = null;
+    }
   }
 }
 
 async function downloadZip() {
-  if (!file.value) {
+  if (!file.value || zipping.value || working.value || !results.value.length) {
     return;
   }
 
+  const version = revision;
   const pdfName = file.value.name;
   zipping.value = true;
 
   try {
     const images = await Promise.all(results.value.map(async ({ name, blob }) => ({ name, bytes: new Uint8Array(await blob.arrayBuffer()) })));
-    downloadBlob(new Blob([zipImages(images)], { type: 'application/zip' }), zipFileName(pdfName));
+    if (version === revision) {
+      downloadBlob(new Blob([zipImages(images)], { type: 'application/zip' }), zipFileName(pdfName));
+    }
+  }
+  catch {
+    if (version === revision) {
+      failed.value = true;
+    }
   }
   finally {
-    zipping.value = false;
+    if (version === revision) {
+      zipping.value = false;
+    }
   }
 }
 </script>
 
 <template>
-  <div>
+  <div min-w-0 w-full>
     <c-card>
       <c-file-upload
         accept="application/pdf,.pdf"
@@ -189,7 +227,8 @@ async function downloadZip() {
         @file-upload="loadFile"
       />
 
-      <p class="privacy">
+      <PdfExample v-if="!file && !opening" kind="pages" @sample="loadFile($event[0], true)" />
+      <p class="privacy" role="status">
         {{ opening ? t('tools.pdf-to-image.opening') : t('tools.pdf-to-image.privacy') }}
       </p>
 
@@ -204,7 +243,7 @@ async function downloadZip() {
           <span class="file-name">{{ file.name }}</span>
           <span class="file-meta" data-test-id="pdf-to-image-count">{{ t('tools.pdf-to-image.pages', file.pageCount) }} · {{ formatBytes(file.size, 1) }}</span>
         </div>
-        <c-button size="small" variant="text" @click="clear">
+        <c-button size="small" variant="text" data-test-id="clear" @click="clear">
           {{ t('tools.pdf-to-image.clear') }}
         </c-button>
       </div>
@@ -241,7 +280,7 @@ async function downloadZip() {
         {{ t('tools.pdf-to-image.summary', selection?.pages.length ?? 0) }}
       </p>
 
-      <div mt-3 flex gap-2>
+      <div mt-3 flex flex-wrap gap-2>
         <c-button
           flex-1
           type="primary"
@@ -252,7 +291,7 @@ async function downloadZip() {
         >
           {{ progress ? t('tools.pdf-to-image.converting', progress) : t('tools.pdf-to-image.convert') }}
         </c-button>
-        <c-button v-if="working" data-test-id="pdf-to-image-stop" @click="stopRequested = true">
+        <c-button v-if="working" data-test-id="pdf-to-image-stop" @click="stop">
           {{ t('tools.pdf-to-image.stop') }}
         </c-button>
       </div>
@@ -263,8 +302,8 @@ async function downloadZip() {
     </c-card>
 
     <c-card v-if="results.length > 0" mt-3>
-      <div mb-3 flex items-center justify-between gap-3>
-        <span>{{ t('tools.pdf-to-image.results') }}</span>
+      <div mb-3 flex flex-wrap items-center justify-between gap-3>
+        <span>{{ t('tools.pdf-to-image.results') }} · {{ results.length }}/{{ selection?.pages.length }} · {{ format.toUpperCase() }}</span>
         <c-button
           size="small"
           :disabled="zipping || working"
@@ -293,6 +332,10 @@ async function downloadZip() {
 </template>
 
 <style lang="less" scoped>
+:deep(.flex.gap-2) {
+  flex-wrap: wrap;
+}
+
 .privacy {
   margin: 12px 0 0;
   font-size: 13px;

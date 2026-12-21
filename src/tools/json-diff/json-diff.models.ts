@@ -19,7 +19,7 @@ function diff(
     };
   }
 
-  if (_.isObject(obj) && _.isObject(newObj)) {
+  if (getType(obj) === 'object' && getType(newObj) === 'object') {
     return {
       key: '',
       type: 'object',
@@ -46,7 +46,12 @@ function diffObjects(
 ): Difference[] {
   const keys = Object.keys({ ...obj, ...newObj });
   return keys
-    .map(key => createDifference(obj?.[key], newObj?.[key], key, { onlyShowDifferences }))
+    .map(key => createDifference(
+      obj && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined,
+      newObj && Object.prototype.hasOwnProperty.call(newObj, key) ? newObj[key] : undefined,
+      key,
+      { onlyShowDifferences },
+    ))
     .filter(diff => !onlyShowDifferences || diff.status !== 'unchanged');
 }
 
@@ -57,6 +62,9 @@ function createDifference(
   { onlyShowDifferences = false }: { onlyShowDifferences?: boolean } = {},
 ): Difference {
   const type = getType(value);
+  if (getType(newValue) !== type) {
+    return { key, type: 'value', value: newValue, oldValue: value, status: getStatus(value, newValue) };
+  }
 
   if (type === 'object') {
     return {

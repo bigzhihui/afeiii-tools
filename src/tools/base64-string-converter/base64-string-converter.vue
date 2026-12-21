@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { useCopy } from '@/composable/copy';
-import { base64ToText, isValidBase64, textToBase64 } from '@/utils/base64';
+import { base64ToText, textToBase64 } from '@/utils/base64';
 import { withDefaultOnError } from '@/utils/defaults';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const encodeUrlSafe = useStorage('base64-string-converter--encode-url-safe', false);
 const decodeUrlSafe = useStorage('base64-string-converter--decode-url-safe', false);
@@ -13,23 +13,24 @@ const base64Output = computed(() => textToBase64(textInput.value, { makeUrlSafe:
 const { copy: copyTextBase64 } = useCopy({ source: base64Output, text: t('tools.base64-string-converter.copiedBase64') });
 
 const base64Input = ref('');
-const textOutput = computed(() =>
-  withDefaultOnError(() => base64ToText(base64Input.value.trim(), { makeUrlSafe: decodeUrlSafe.value }), ''),
+const decoded = computed(() =>
+  withDefaultOnError(() => base64ToText(base64Input.value.trim(), { makeUrlSafe: decodeUrlSafe.value }), undefined),
 );
+const textOutput = computed(() => decoded.value ?? '');
 const { copy: copyText } = useCopy({ source: textOutput, text: t('tools.base64-string-converter.copiedDecodedString') });
 const b64ValidationRules = computed(() => [
   {
     message: t('tools.base64-string-converter.invalidBase64'),
-    validator: (value: string) => isValidBase64(value.trim(), { makeUrlSafe: decodeUrlSafe.value }),
+    validator: () => decoded.value !== undefined,
   },
 ]);
-const b64ValidationWatch = [decodeUrlSafe];
+const b64ValidationWatch = [decodeUrlSafe, locale];
 </script>
 
 <template>
   <c-card :title="t('tools.base64-string-converter.stringToBase64')">
     <n-form-item :label="t('tools.base64-string-converter.encodeUrlSafe')" label-placement="left">
-      <n-switch v-model:value="encodeUrlSafe" />
+      <n-switch v-model:value="encodeUrlSafe" :aria-label="t('tools.base64-string-converter.encodeUrlSafe')" />
     </n-form-item>
     <c-input-text
       v-model:value="textInput"
@@ -52,7 +53,7 @@ const b64ValidationWatch = [decodeUrlSafe];
     />
 
     <div flex justify-center>
-      <c-button @click="copyTextBase64(undefined, { notificationMessage: t('tools.base64-string-converter.copiedBase64') })">
+      <c-button :disabled="!base64Output" @click="copyTextBase64(undefined, { notificationMessage: t('tools.base64-string-converter.copiedBase64') })">
         {{ t('tools.base64-string-converter.copyBase64') }}
       </c-button>
     </div>
@@ -60,10 +61,11 @@ const b64ValidationWatch = [decodeUrlSafe];
 
   <c-card :title="t('tools.base64-string-converter.base64ToString')">
     <n-form-item :label="t('tools.base64-string-converter.decodeUrlSafe')" label-placement="left">
-      <n-switch v-model:value="decodeUrlSafe" />
+      <n-switch v-model:value="decodeUrlSafe" :aria-label="t('tools.base64-string-converter.decodeUrlSafe')" />
     </n-form-item>
     <c-input-text
       v-model:value="base64Input"
+      raw-text
       multiline
       :placeholder="t('tools.base64-string-converter.base64ToDecodePlaceholder')"
       rows="5"
@@ -74,7 +76,7 @@ const b64ValidationWatch = [decodeUrlSafe];
     />
 
     <c-input-text
-      v-model:value="textOutput"
+      :value="textOutput"
       :label="t('tools.base64-string-converter.decodedString')"
       :placeholder="t('tools.base64-string-converter.decodedStringPlaceholder')"
       multiline
@@ -84,7 +86,7 @@ const b64ValidationWatch = [decodeUrlSafe];
     />
 
     <div flex justify-center>
-      <c-button @click="copyText(undefined, { notificationMessage: t('tools.base64-string-converter.copiedDecodedString') })">
+      <c-button :disabled="!textOutput" @click="copyText(undefined, { notificationMessage: t('tools.base64-string-converter.copiedDecodedString') })">
         {{ t('tools.base64-string-converter.copyDecodedString') }}
       </c-button>
     </div>

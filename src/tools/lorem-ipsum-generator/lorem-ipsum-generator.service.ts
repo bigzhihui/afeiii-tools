@@ -1,4 +1,4 @@
-import { randFromArray } from '@/utils/random';
+import { randFromArray, randIntFromInterval } from '@/utils/random';
 
 const vocabulary = [
   'a',
@@ -177,14 +177,27 @@ const vocabulary = [
   'volutpat',
   'vulputate',
 ];
-const firstSentence = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.';
+const opening = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit'.split(' ');
 
-function generateSentence(length: number) {
-  const sentence = Array.from({ length })
-    .map(() => randFromArray(vocabulary))
-    .join(' ');
+type Count = number | [number, number];
 
+function pick(count: Count) {
+  return typeof count === 'number' ? count : randIntFromInterval(count[0], count[1] + 1);
+}
+
+function valid(count: Count, max: number) {
+  const [min, end] = typeof count === 'number' ? [count, count] : count;
+  return Number.isInteger(min) && Number.isInteger(end) && min >= 1 && min <= end && end <= max;
+}
+
+function generateSentence(length: number, first: boolean) {
+  const words = Array.from({ length }, (_, i) => first && i < opening.length ? opening[i] : randFromArray(vocabulary));
+  const sentence = words.join(' ').replace(/,$/, '');
   return `${sentence.charAt(0).toUpperCase() + sentence.slice(1)}.`;
+}
+
+export function formatParagraphs(text: string, asHTML: boolean) {
+  return text && asHTML ? text.split('\n\n').map(line => `<p>${line}</p>`).join('\n\n') : text;
 }
 
 export function generateLoremIpsum({
@@ -195,22 +208,16 @@ export function generateLoremIpsum({
   asHTML = false,
 }: {
   paragraphCount?: number
-  sentencePerParagraph?: number
-  wordCount?: number
+  sentencePerParagraph?: Count
+  wordCount?: Count
   startWithLoremIpsum?: boolean
   asHTML?: boolean
 }) {
-  const paragraphs = Array.from({ length: paragraphCount }).map(() =>
-    Array.from({ length: sentencePerParagraph }).map(() => generateSentence(wordCount)),
-  );
-
-  if (startWithLoremIpsum) {
-    paragraphs[0][0] = firstSentence;
+  if (!valid(paragraphCount, 20) || !valid(sentencePerParagraph, 50) || !valid(wordCount, 50)) {
+    return '';
   }
-
-  if (asHTML) {
-    return `<p>${paragraphs.map(s => s.join(' ')).join('</p>\n\n<p>')}</p>`;
-  }
-
-  return paragraphs.map(s => s.join(' ')).join('\n\n');
+  const paragraphs = Array.from({ length: paragraphCount }, (_, p) =>
+    Array.from({ length: pick(sentencePerParagraph) }, (_, s) =>
+      generateSentence(pick(wordCount), startWithLoremIpsum && p === 0 && s === 0)).join(' '));
+  return formatParagraphs(paragraphs.join('\n\n'), asHTML);
 }

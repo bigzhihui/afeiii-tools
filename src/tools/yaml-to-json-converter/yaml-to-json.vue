@@ -1,22 +1,14 @@
 <script setup lang="ts">
-import { parse as parseYaml } from 'yaml';
-import { useI18n } from 'vue-i18n';
 import type { UseValidationRule } from '@/composable/validation';
-import { isNotThrowing } from '@/utils/boolean';
-import { withDefaultOnError } from '@/utils/defaults';
+import { createConversion, yamlToJson } from '@/utils/yaml-conversion';
 
 const { t } = useI18n();
-
-function transformer(value: string) {
-  return withDefaultOnError(() => {
-    const obj = parseYaml(value, { merge: true });
-    return obj ? JSON.stringify(obj, null, 3) : '';
-  }, '');
-}
+const convert = createConversion(yamlToJson);
+const transformer = (value: string) => convert(value) ?? '';
 
 const rules = computed<UseValidationRule<string>[]>(() => [
   {
-    validator: (value: string) => isNotThrowing(() => parseYaml(value)),
+    validator: (value: string) => convert(value) !== undefined,
     message: t('tools.yaml-to-json-converter.invalidYaml'),
   },
 ]);

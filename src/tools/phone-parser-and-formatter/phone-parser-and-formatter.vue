@@ -1,120 +1,74 @@
 <script setup lang="ts">
-import { getCountries, getCountryCallingCode, parsePhoneNumber } from 'libphonenumber-js/max';
-import lookup from 'country-code-lookup';
-import { useI18n } from 'vue-i18n';
-import {
-  formatTypeToHumanReadable,
-  getDefaultCountryCode,
-  getFullCountryName,
-} from './phone-parser-and-formatter.models';
-import { withDefaultOnError } from '@/utils/defaults';
-import { booleanToHumanReadable } from '@/utils/boolean';
-import { useValidation } from '@/composable/validation';
+import { getCountries, getCountryCallingCode } from 'libphonenumber-js/max';
+import { getDefaultCountryCode, parsePhone } from './phone-parser-and-formatter.models';
 
-const { t } = useI18n();
-
+const { t, locale } = useI18n();
 const rawPhone = ref('');
-const defaultCountryCode = ref(getDefaultCountryCode());
-const validation = useValidation({
-  source: rawPhone,
-  rules: computed(() => [
-    {
-      validator: (value: string) => value === '' || /^[0-9 +\-()]+$/.test(value),
-      message: t('tools.phone-parser-and-formatter.invalidPhone'),
-    },
-  ]),
-});
-
-const parsedDetails = computed(() => {
-  if (!validation.isValid) {
-    return undefined;
-  }
-
-  const parsed = withDefaultOnError(() => parsePhoneNumber(rawPhone.value, defaultCountryCode.value), undefined);
-
-  if (!parsed) {
-    return undefined;
-  }
-
-  return [
-    {
-      label: t('tools.phone-parser-and-formatter.country'),
-      value: parsed.country,
-    },
-    {
-      label: t('tools.phone-parser-and-formatter.countryName'),
-      value: getFullCountryName(parsed.country),
-    },
-    {
-      label: t('tools.phone-parser-and-formatter.callingCode'),
-      value: parsed.countryCallingCode,
-    },
-    {
-      label: t('tools.phone-parser-and-formatter.isValid'),
-      value: booleanToHumanReadable(parsed.isValid()),
-    },
-    {
-      label: t('tools.phone-parser-and-formatter.isPossible'),
-      value: booleanToHumanReadable(parsed.isPossible()),
-    },
-    {
-      label: t('tools.phone-parser-and-formatter.type'),
-      value: formatTypeToHumanReadable(parsed.getType()),
-    },
-    {
-      label: t('tools.phone-parser-and-formatter.internationalFormat'),
-      value: parsed.formatInternational(),
-    },
-    {
-      label: t('tools.phone-parser-and-formatter.nationalFormat'),
-      value: parsed.formatNational(),
-    },
-    {
-      label: t('tools.phone-parser-and-formatter.e164Format'),
-      value: parsed.format('E.164'),
-    },
-    {
-      label: t('tools.phone-parser-and-formatter.rfc3966Format'),
-      value: parsed.format('RFC3966'),
-    },
-  ];
-});
-
-const countriesOptions = getCountries().map(code => ({
-  label: `${lookup.byIso(code)?.country || code} (+${getCountryCallingCode(code)})`,
+const defaultCountryCode = ref(getDefaultCountryCode(navigator.language));
+const names = computed(() => typeof Intl.DisplayNames === 'function'
+  ? new Intl.DisplayNames([locale.value], { type: 'region' })
+  : undefined);
+const countriesOptions = computed(() => getCountries().map(code => ({
+  label: `${names.value?.of(code) ?? code} (${code} +${getCountryCallingCode(code)})`,
   value: code,
-}));
+})));
+const parsed = computed(() => parsePhone(rawPhone.value, defaultCountryCode.value));
+const valid = computed(() => parsed.value?.isValid());
+const parsedDetails = computed(() => {
+  const phone = parsed.value;
+  if (!phone) {
+    return [];
+  }
+
+  const type = phone.getType();
+  const answer = (flag: boolean) => flag ? t('tools.phone-parser-and-formatter.yes') : t('tools.phone-parser-and-formatter.no');
+  const details = [
+    { label: 'country', value: phone.country },
+    { label: 'countryName', value: phone.country && names.value?.of(phone.country) },
+    { label: 'callingCode', value: `+${phone.countryCallingCode}` },
+    { label: 'isPossible', value: answer(phone.isPossible()) },
+    { label: 'isValid', value: answer(!!valid.value) },
+  ];
+  if (valid.value) {
+    details.push(
+      { label: 'type', value: type && t(`tools.phone-parser-and-formatter.types.${type}`) },
+      { label: 'internationalFormat', value: phone.formatInternational() },
+      { label: 'nationalFormat', value: phone.formatNational() },
+      { label: 'e164Format', value: phone.format('E.164') },
+      { label: 'rfc3966Format', value: phone.format('RFC3966') },
+    );
+  }
+  return details;
+});
 </script>
 
 <template>
   <div>
-    <c-select
-      v-model:value="defaultCountryCode"
-      :label="$t('tools.phone-parser-and-formatter.defaultCountryCode')"
-      :options="countriesOptions"
-      searchable
-      mb-5
+    <div mb-1>
+      {{ t('tools.phone-parser-and-formatter.defaultCountryCode') }}
+    </div>
+    <n-select
+      v-model:value="defaultCountryCode" filterable :options="countriesOptions" mb-4
+      :input-props="{ 'aria-label': t('tools.phone-parser-and-formatter.defaultCountryCode') }"
+      :placeholder="t('tools.phone-parser-and-formatter.search')"
     />
-
     <c-input-text
-      v-model:value="rawPhone"
-      :placeholder="$t('tools.phone-parser-and-formatter.phonePlaceholder')"
-      :label="$t('tools.phone-parser-and-formatter.phoneLabel')"
-      :validation="validation"
-      mb-5
+      v-model:value="rawPhone" raw-text clearable
+      :placeholder="t('tools.phone-parser-and-formatter.phonePlaceholder')"
+      :label="t('tools.phone-parser-and-formatter.phoneLabel')" mb-4
     />
-
-    <n-table v-if="parsedDetails">
+    <p v-if="rawPhone.trim() && !valid" role="status">
+      {{ t('tools.phone-parser-and-formatter.invalidPhone') }}
+    </p>
+    <n-table v-if="parsed" style="table-layout: fixed; overflow-wrap: anywhere">
       <tbody>
         <tr v-for="{ label, value } in parsedDetails" :key="label">
           <td font-bold>
-            {{ label }}
+            {{ t(`tools.phone-parser-and-formatter.${label}`) }}
           </td>
           <td>
             <span-copyable v-if="value" :value="value" />
-            <span v-else op-70>
-              {{ $t('tools.phone-parser-and-formatter.unknown') }}
-            </span>
+            <span v-else op-70>{{ t('tools.phone-parser-and-formatter.unknown') }}</span>
           </td>
         </tr>
       </tbody>

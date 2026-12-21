@@ -1,21 +1,19 @@
 <script setup lang="ts">
-import { UAParser } from 'ua-parser-js';
 import { Adjustments, Browser, Cpu, Devices, Engine } from '@vicons/tabler';
 import { useI18n } from 'vue-i18n';
 import UserAgentResultCards from './user-agent-result-cards.vue';
 import type { UserAgentResultSection } from './user-agent-parser.types';
-import { withDefaultOnError } from '@/utils/defaults';
+import { parseUserAgent } from './user-agent-parser.service';
 
-const { t } = useI18n();
+const { t, te } = useI18n();
+const current = navigator.userAgent;
+const ua = ref(current);
+const parsed = computed(() => parseUserAgent(ua.value));
 
-const ua = ref(navigator.userAgent as string);
-
-function getUserAgentInfo(userAgent: string) {
-  return userAgent.trim().length > 0
-    ? UAParser(userAgent.trim())
-    : ({ ua: '', browser: {}, cpu: {}, device: {}, engine: {}, os: {} } as UAParser.IResult);
+function deviceType(type?: string) {
+  const key = `tools.user-agent-parser.devices.${type}`;
+  return type && te(key) ? t(key) : type;
 }
-const userAgentInfo = computed(() => withDefaultOnError(() => getUserAgentInfo(ua.value), undefined));
 
 const sections = computed<UserAgentResultSection[]>(() => [
   {
@@ -25,12 +23,10 @@ const sections = computed<UserAgentResultSection[]>(() => [
       {
         label: t('tools.user-agent-parser.labels.name'),
         getValue: block => block?.browser.name,
-        undefinedFallback: t('tools.user-agent-parser.fallbacks.noBrowserName'),
       },
       {
         label: t('tools.user-agent-parser.labels.version'),
         getValue: block => block?.browser.version,
-        undefinedFallback: t('tools.user-agent-parser.fallbacks.noBrowserVersion'),
       },
     ],
   },
@@ -41,12 +37,10 @@ const sections = computed<UserAgentResultSection[]>(() => [
       {
         label: t('tools.user-agent-parser.labels.name'),
         getValue: block => block?.engine.name,
-        undefinedFallback: t('tools.user-agent-parser.fallbacks.noEngineName'),
       },
       {
         label: t('tools.user-agent-parser.labels.version'),
         getValue: block => block?.engine.version,
-        undefinedFallback: t('tools.user-agent-parser.fallbacks.noEngineVersion'),
       },
     ],
   },
@@ -57,12 +51,10 @@ const sections = computed<UserAgentResultSection[]>(() => [
       {
         label: t('tools.user-agent-parser.labels.name'),
         getValue: block => block?.os.name,
-        undefinedFallback: t('tools.user-agent-parser.fallbacks.noOsName'),
       },
       {
         label: t('tools.user-agent-parser.labels.version'),
         getValue: block => block?.os.version,
-        undefinedFallback: t('tools.user-agent-parser.fallbacks.noOsVersion'),
       },
     ],
   },
@@ -73,17 +65,14 @@ const sections = computed<UserAgentResultSection[]>(() => [
       {
         label: t('tools.user-agent-parser.labels.model'),
         getValue: block => block?.device.model,
-        undefinedFallback: t('tools.user-agent-parser.fallbacks.noDeviceModel'),
       },
       {
         label: t('tools.user-agent-parser.labels.type'),
-        getValue: block => block?.device.type,
-        undefinedFallback: t('tools.user-agent-parser.fallbacks.noDeviceType'),
+        getValue: block => deviceType(block?.device.type),
       },
       {
         label: t('tools.user-agent-parser.labels.vendor'),
         getValue: block => block?.device.vendor,
-        undefinedFallback: t('tools.user-agent-parser.fallbacks.noDeviceVendor'),
       },
     ],
   },
@@ -94,7 +83,6 @@ const sections = computed<UserAgentResultSection[]>(() => [
       {
         label: t('tools.user-agent-parser.labels.architecture'),
         getValue: block => block?.cpu.architecture,
-        undefinedFallback: t('tools.user-agent-parser.fallbacks.noCpuArch'),
       },
     ],
   },
@@ -106,16 +94,25 @@ const sections = computed<UserAgentResultSection[]>(() => [
     <c-input-text
       v-model:value="ua"
       :label="t('tools.user-agent-parser.inputLabel')"
-      multiline
+
       :placeholder="t('tools.user-agent-parser.inputPlaceholder')"
-      clearable
-      raw-text
-      rows="2"
-      autosize
-      monospace
-      mb-3
+
+      rows="4"
+
+      multiline raw-text monospace clearable mb-3
     />
 
-    <UserAgentResultCards :user-agent-info="userAgentInfo" :sections="sections" />
+    <c-button mb-3 @click="ua = current">
+      {{ t('tools.user-agent-parser.restore') }}
+    </c-button>
+    <div role="status">
+      <p v-if="parsed.truncated">
+        {{ t('tools.user-agent-parser.truncated') }}
+      </p>
+      <p v-if="parsed.notice">
+        {{ t(`tools.user-agent-parser.${parsed.notice}`) }}
+      </p>
+    </div>
+    <UserAgentResultCards v-if="parsed.result" :user-agent-info="parsed.result" :sections="sections" />
   </div>
 </template>

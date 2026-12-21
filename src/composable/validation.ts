@@ -65,7 +65,8 @@ export function useValidation<T>({
   });
 
   watch(
-    [source, ...watchRefs],
+    // A language change can replace translated rules without changing the input.
+    [source, () => get(rules), ...watchRefs],
     () => {
       state.message = '';
       state.status = undefined;

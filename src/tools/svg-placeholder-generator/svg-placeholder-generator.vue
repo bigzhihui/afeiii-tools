@@ -1,100 +1,89 @@
 <script setup lang="ts">
-import TextareaCopyable from '@/components/TextareaCopyable.vue';
+import { createPlaceholder } from './svg-placeholder-generator.service';
 import { useCopy } from '@/composable/copy';
 import { useDownloadFileFromBase64 } from '@/composable/downloadBase64';
 import { textToBase64 } from '@/utils/base64';
 
-const width = ref(600);
-const height = ref(350);
-const fontSize = ref(26);
-const bgColor = ref('#cccccc');
-const fgColor = ref('#333333');
-const useExactSize = ref(true);
-const customText = ref('');
-const svgString = computed(() => {
-  const w = width.value;
-  const h = height.value;
-  const text = customText.value.length > 0 ? customText.value : `${w}x${h}`;
-  const size = useExactSize.value ? ` width="${w}" height="${h}"` : '';
-
-  return `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"${size}>
-  <rect width="${w}" height="${h}" fill="${bgColor.value}"></rect>
-  <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-family="monospace" font-size="${fontSize.value}px" fill="${fgColor.value}">${text}</text>   
-</svg>
-  `.trim();
+const { t } = useI18n();
+const form = reactive({
+  width: '600',
+  height: '350',
+  fontSize: '26',
+  bgColor: '#cccccc',
+  fgColor: '#333333',
+  customText: '',
+  useExactSize: true,
 });
-const base64 = computed(() => `data:image/svg+xml;base64,${textToBase64(svgString.value)}`);
-
-const { copy: copySVG } = useCopy({ source: svgString });
-const { copy: copyBase64 } = useCopy({ source: base64 });
-const { download } = useDownloadFileFromBase64({ source: base64 });
+const sizes = ['width', 'height', 'fontSize'] as const;
+const colors = ['bgColor', 'fgColor'] as const;
+const result = computed(() => createPlaceholder(form));
+const uri = computed(() => result.value.svg ? `data:image/svg+xml;base64,${textToBase64(result.value.svg)}` : '');
+const { copy } = useCopy({ text: () => t('common.copied') });
+const { download } = useDownloadFileFromBase64({ source: uri, filename: 'placeholder.svg' });
 </script>
 
 <template>
-  <div>
-    <n-form label-placement="left" label-width="120">
-      <div flex gap-3>
-        <n-form-item :label="$t('tools.svg-placeholder-generator.width')" flex-1>
-          <n-input-number v-model:value="width" :placeholder="$t('tools.svg-placeholder-generator.widthPlaceholder')" min="1" />
-        </n-form-item>
-        <n-form-item :label="$t('tools.svg-placeholder-generator.bgColor')" flex-1>
-          <n-color-picker v-model:value="bgColor" :modes="['hex']" />
-        </n-form-item>
-      </div>
-      <div flex gap-3>
-        <n-form-item :label="$t('tools.svg-placeholder-generator.height')" flex-1>
-          <n-input-number v-model:value="height" :placeholder="$t('tools.svg-placeholder-generator.heightPlaceholder')" min="1" />
-        </n-form-item>
-        <n-form-item :label="$t('tools.svg-placeholder-generator.fgColor')" flex-1>
-          <n-color-picker v-model:value="fgColor" :modes="['hex']" />
-        </n-form-item>
-      </div>
-      <div flex gap-3>
-        <n-form-item :label="$t('tools.svg-placeholder-generator.fontSize')" flex-1>
-          <n-input-number v-model:value="fontSize" :placeholder="$t('tools.svg-placeholder-generator.fontSizePlaceholder')" min="1" />
-        </n-form-item>
-
-        <c-input-text
-          v-model:value="customText"
-          :label="$t('tools.svg-placeholder-generator.customText')"
-          :placeholder="$t('tools.svg-placeholder-generator.customTextPlaceholder', [width, height])"
-          label-position="left"
-          label-width="120px"
-          label-align="right"
-          flex-1
-        />
-      </div>
-      <n-form-item :label="$t('tools.svg-placeholder-generator.useExactSize')" label-placement="left">
-        <n-switch v-model:value="useExactSize" />
-      </n-form-item>
-    </n-form>
-
-    <n-form-item :label="$t('tools.svg-placeholder-generator.svgHtmlElement')">
-      <TextareaCopyable :value="svgString" copy-placement="none" />
-    </n-form-item>
-    <n-form-item :label="$t('tools.svg-placeholder-generator.svgInBase64')">
-      <TextareaCopyable :value="base64" copy-placement="none" />
-    </n-form-item>
-
-    <div flex justify-center gap-3>
-      <c-button @click="copySVG()">
-        {{ $t('tools.svg-placeholder-generator.copySvg') }}
+  <div flex flex-col gap-4>
+    <div grid gap-3 sm:grid-cols-3>
+      <c-input-text
+        v-for="key in sizes" :key="key" v-model:value="form[key]" :test-id="key" raw-text
+        :label="t(`tools.svg-placeholder-generator.${key}`)" placeholder="px"
+      />
+    </div>
+    <div grid gap-3 sm:grid-cols-2>
+      <c-input-text
+        v-for="key in colors" :key="key" v-model:value="form[key]" :test-id="key" raw-text
+        :label="t(`tools.svg-placeholder-generator.${key}`)" placeholder="#rrggbb"
+      >
+        <template #suffix>
+          <input
+            type="color" :value="/^#[a-f0-9]{6}/i.test(form[key]) ? form[key].slice(0, 7) : '#000000'"
+            :aria-label="t(`tools.svg-placeholder-generator.${key}`)"
+            @input="form[key] = ($event.target as HTMLInputElement).value + (form[key].length === 9 ? form[key].slice(7) : '')"
+          >
+        </template>
+      </c-input-text>
+    </div>
+    <c-input-text
+      v-model:value="form.customText" test-id="label" :label="t('tools.svg-placeholder-generator.customText')"
+      :placeholder="t('tools.svg-placeholder-generator.customTextPlaceholder', [form.width, form.height])" raw-text clearable
+    />
+    <n-checkbox v-model:checked="form.useExactSize">
+      {{ t('tools.svg-placeholder-generator.useExactSize') }}
+    </n-checkbox>
+    <div v-if="result.error" role="status">
+      {{ t(`tools.svg-placeholder-generator.${result.error}`) }}
+    </div>
+    <img v-else :src="uri" :alt="t('tools.svg-placeholder-generator.preview')" style="width: 100%; max-height: 240px; object-fit: contain">
+    <div flex flex-wrap justify-center gap-2>
+      <c-button data-test-id="copy-svg" :disabled="!uri" :aria-disabled="!uri" @click="copy(result.svg)">
+        {{ t('tools.svg-placeholder-generator.copySvg') }}
       </c-button>
-      <c-button @click="copyBase64()">
-        {{ $t('tools.svg-placeholder-generator.copyBase64') }}
+      <c-button data-test-id="copy-uri" :disabled="!uri" :aria-disabled="!uri" @click="copy(uri)">
+        {{ t('tools.svg-placeholder-generator.copyBase64') }}
       </c-button>
-      <c-button @click="download()">
-        {{ $t('tools.svg-placeholder-generator.downloadSvg') }}
+      <c-button data-test-id="download" :disabled="!uri" :aria-disabled="!uri" @click="download()">
+        {{ t('tools.svg-placeholder-generator.downloadSvg') }}
       </c-button>
     </div>
+    <c-input-text
+      :value="result.svg" :label="t('tools.svg-placeholder-generator.svgHtmlElement')"
+      raw-text multiline rows="5" placeholder="—" readonly monospace
+    />
+    <c-input-text
+      :value="uri" :label="t('tools.svg-placeholder-generator.svgInBase64')"
+      raw-text multiline rows="3" placeholder="—" readonly monospace
+    />
   </div>
-
-  <img :src="base64" alt="Image">
 </template>
 
-<style lang="less" scoped>
-.n-input-number {
-  width: 100%;
+<style scoped>
+input[type="color"] {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 </style>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { IconDragDrop, IconHeart } from '@tabler/icons-vue';
-import { useHead } from '@vueuse/head';
 import { computed } from 'vue';
 import Draggable from 'vuedraggable';
 import ColoredCard from '../components/ColoredCard.vue';
@@ -11,10 +10,6 @@ import { config } from '@/config';
 const toolStore = useToolStore();
 
 const { t } = useI18n();
-
-useHead(computed(() => ({
-  title: `${t('brand.name')} - ${t('home.subtitle')}`,
-})));
 
 const favoriteTools = computed(() => toolStore.favoriteTools);
 

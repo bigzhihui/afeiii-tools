@@ -1,86 +1,68 @@
 <script setup lang="ts">
-// Translation itself is done by PDFMathTranslate's own online service. This
-// page introduces it and says plainly that files go to that third party,
-// unlike the site's other PDF tools, which never upload anything.
-const { t } = useI18n();
+import PdfPracticeDownload from '@/components/PdfPracticeDownload.vue';
 
-const onlineUrl = 'https://pdf2zh.com';
+const { t } = useI18n();
 const repoUrl = 'https://github.com/PDFMathTranslate/PDFMathTranslate';
-const releasesUrl = `${repoUrl}/releases`;
 </script>
 
 <template>
-  <div>
-    <c-card>
-      <p class="about">
-        {{ t('tools.pdf-translate.about') }}
+  <div min-w-0 w-full flex flex-col gap-4>
+    <c-alert data-test-id="pdf-translate-notice">
+      {{ t('tools.pdf-translate.thirdParty') }}
+    </c-alert>
+    <c-card :title="t('tools.pdf-translate.practice')">
+      <p mt-0>
+        {{ t('tools.pdf-translate.steps') }}
       </p>
-
-      <c-alert mt-4 data-test-id="pdf-translate-notice">
-        {{ t('tools.pdf-translate.thirdParty') }}
-      </c-alert>
-
-      <h3 class="section-title">
-        {{ t('tools.pdf-translate.limitsTitle') }}
-      </h3>
-      <ul class="limits">
-        <li>{{ t('tools.pdf-translate.limitSize') }}</li>
-        <li>{{ t('tools.pdf-translate.limitPages') }}</li>
-        <li>{{ t('tools.pdf-translate.limitEngine') }}</li>
-      </ul>
-
-      <c-button
-        mt-4
-        w-full
-        type="primary"
-        :href="onlineUrl"
-        target="_blank"
-        rel="noopener"
-        data-test-id="pdf-translate-open"
-      >
-        {{ t('tools.pdf-translate.open') }}
-      </c-button>
+      <div flex flex-wrap gap-3>
+        <PdfPracticeDownload kind="translation">
+          {{ t('tools.pdf-translate.sample') }}
+        </PdfPracticeDownload>
+        <c-button type="primary" href="https://pdf2zh.com/" target="_blank" rel="noopener noreferrer" data-test-id="pdf-translate-open">
+          {{ t('tools.pdf-translate.open') }} ↗
+        </c-button>
+      </div>
     </c-card>
-
-    <c-card mt-3>
-      <h3 class="section-title first">
-        {{ t('tools.pdf-translate.offlineTitle') }}
-      </h3>
-      <p class="about">
-        {{ t('tools.pdf-translate.offline') }}
+    <c-card :title="t('tools.pdf-translate.checkTitle')">
+      <p mt-0>
+        {{ t('tools.pdf-translate.limits') }}
       </p>
-
-      <div mt-3 flex flex-wrap gap-2>
-        <c-button :href="releasesUrl" target="_blank" rel="noopener" data-test-id="pdf-translate-desktop">
-          {{ t('tools.pdf-translate.desktop') }}
-        </c-button>
-        <c-button :href="repoUrl" target="_blank" rel="noopener" data-test-id="pdf-translate-repo">
-          {{ t('tools.pdf-translate.repo') }}
-        </c-button>
+      <p>{{ t('tools.pdf-translate.scan') }}</p>
+      <div flex flex-wrap gap-3>
+        <router-link to="/pdf-extract-pages" data-test-id="extract">
+          {{ t('tools.pdf-translate.extract') }}
+        </router-link>
+        <router-link to="/more-pdf-tools" data-test-id="ocr">
+          {{ t('tools.pdf-translate.ocr') }}
+        </router-link>
+      </div>
+    </c-card>
+    <c-card :title="t('tools.pdf-translate.desktopTitle')">
+      <p mt-0>
+        {{ t('tools.pdf-translate.desktopNote') }}
+      </p>
+      <div flex flex-wrap gap-3>
+        <a :href="`${repoUrl}/releases`" target="_blank" rel="noopener noreferrer" data-test-id="pdf-translate-desktop">
+          {{ t('tools.pdf-translate.desktop') }} ↗
+        </a>
+        <a :href="repoUrl" target="_blank" rel="noopener noreferrer" data-test-id="pdf-translate-repo">
+          {{ t('tools.pdf-translate.repo') }} ↗
+        </a>
       </div>
     </c-card>
   </div>
 </template>
 
-<style lang="less" scoped>
-.about {
-  margin: 0;
-  line-height: 1.7;
+<style scoped>
+a:not(.c-button) {
+  color: inherit;
+  text-underline-offset: 3px;
 }
-
-.section-title {
-  margin: 20px 0 8px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.section-title.first {
-  margin-top: 0;
-}
-
-.limits {
-  margin: 0;
-  padding-left: 20px;
-  line-height: 1.9;
+:deep(.c-button) {
+  max-width: 100%;
+  height: auto;
+  min-height: 36px;
+  line-height: 1.4;
+  padding-block: 6px;
 }
 </style>

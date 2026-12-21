@@ -5,7 +5,7 @@ import type { SignatureInfo } from '../pdf-signature-checker.types';
 const props = defineProps<{ signature: SignatureInfo }>();
 const { signature } = toRefs(props);
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const tableHeaders = computed(() => ({
   validityPeriod: t('tools.pdf-signature-checker.headers.validityPeriod'),
@@ -17,8 +17,8 @@ const tableHeaders = computed(() => ({
 const certs = computed(() => signature.value.meta.certs.map((certificate, index) => ({
   ...certificate,
   validityPeriod: {
-    notBefore: new Date(certificate.validityPeriod.notBefore).toLocaleString(),
-    notAfter: new Date(certificate.validityPeriod.notAfter).toLocaleString(),
+    notBefore: new Date(certificate.validityPeriod.notBefore).toLocaleString(locale.value),
+    notAfter: new Date(certificate.validityPeriod.notAfter).toLocaleString(locale.value),
   },
   certificateName: t('tools.pdf-signature-checker.certificateTitle', [index + 1]),
 })),
@@ -27,7 +27,7 @@ const certs = computed(() => signature.value.meta.certs.map((certificate, index)
 
 <template>
   <div flex flex-col gap-2>
-    <c-table :data="certs" :headers="tableHeaders">
+    <c-table :data="certs" :headers="tableHeaders" :description="t('tools.pdf-signature-checker.table')">
       <template #validityPeriod="{ value }">
         <c-key-value-list
           :items="[{

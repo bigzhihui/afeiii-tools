@@ -1,4 +1,8 @@
-import type { SelectGroupOption, SelectOption } from 'naive-ui';
+interface Choice {
+  label: string
+  value: string
+  type?: undefined
+}
 
 export type { OGSchemaType, OGSchemaTypeElementInput, OGSchemaTypeElementSelect, OGSchemaTypeElementInputMultiple };
 
@@ -18,7 +22,7 @@ interface OGSchemaTypeElementInputMultiple extends OGSchemaTypeElementBase {
 
 interface OGSchemaTypeElementSelect extends OGSchemaTypeElementBase {
   type: 'select'
-  options: Array<SelectOption | SelectGroupOption>
+  options: Array<Choice | { type: 'group'; label: string; key: string; children: Choice[] }>
 }
 
 interface OGSchemaType {

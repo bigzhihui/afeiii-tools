@@ -2,3 +2,19 @@
 # verifier fetches the exact .html path, so serve that path directly (200)
 # from an extension that Pages does not rewrite.
 /baidu_verify_codeva-IcLkZzm5A0.html  /baidu-verify.txt  200
+
+# Historical tool URLs. Keep in sync with redirectFrom in the tool definitions.
+/base64-converter  /base64-string-converter  301
+/base64-converter/  /base64-string-converter  301
+/color-picker-converter  /color-converter  301
+/color-picker-converter/  /color-converter  301
+/cypher  /encryption  301
+/cypher/  /encryption  301
+/file-to-base64  /base64-file-converter  301
+/file-to-base64/  /base64-file-converter  301
+/hash  /hash-text  301
+/hash/  /hash-text  301
+/json-viewer  /json-prettify  301
+/json-viewer/  /json-prettify  301
+/text-stats  /text-statistics  301
+/text-stats/  /text-statistics  301

@@ -1,70 +1,37 @@
 <script setup lang="ts">
-import { normalizeEmail } from 'email-normalizer';
-import { withDefaultOnError } from '@/utils/defaults';
+import { normalizeList } from './email-normalizer.service';
 import { useCopy } from '@/composable/copy';
 
 const { t } = useI18n();
-
 const emails = ref('');
-const normalizedEmails = computed(() => {
-  if (!emails.value) {
-    return '';
-  }
-
-  return emails.value
-    .split('\n')
-    .map((email) => {
-      return withDefaultOnError(() => normalizeEmail({ email }), t('tools.email-normalizer.parseError', [email]));
-    })
-    .join('\n');
-});
-
-const { copy } = useCopy({
-  source: normalizedEmails,
-  text: computed(() => t('tools.email-normalizer.copied')),
-  createToast: true,
-});
+const deduplicate = ref(false);
+const list = computed(() => normalizeList(emails.value, deduplicate.value));
+const output = computed(() => list.value.results.join('\n'));
+const { copy } = useCopy({ source: output, text: () => t('common.copied') });
 </script>
 
 <template>
-  <div>
-    <div class="mb-2">
-      {{ $t('tools.email-normalizer.rawEmails') }}
+  <div flex flex-col gap-3>
+    <c-input-text
+      v-model:value="emails" :label="t('tools.email-normalizer.rawEmails')"
+      :placeholder="t('tools.email-normalizer.rawEmailsPlaceholder')" rows="5" multiline raw-text monospace
+    />
+    <n-checkbox v-model:checked="deduplicate">
+      {{ t('tools.email-normalizer.deduplicate') }}
+    </n-checkbox>
+    <div v-if="list.invalid.length" role="status" break-words>
+      {{ t('tools.email-normalizer.skipped', [list.invalid.join(', ')]) }}
     </div>
     <c-input-text
-      v-model:value="emails"
-      :placeholder="$t('tools.email-normalizer.rawEmailsPlaceholder')"
-      rows="3"
-      multiline
-      autocomplete="off"
-      autocorrect="off"
-      autocapitalize="off"
-      spellcheck="false"
-      autofocus
-      monospace
+      :value="output" :label="t('tools.email-normalizer.normalizedEmails', [list.results.length])"
+      :placeholder="t('tools.email-normalizer.normalizedEmailsPlaceholder')" rows="5" multiline raw-text readonly monospace
     />
-
-    <div class="mb-2 mt-4">
-      {{ $t('tools.email-normalizer.normalizedEmails') }}
-    </div>
-    <c-input-text
-      :value="normalizedEmails"
-      :placeholder="$t('tools.email-normalizer.normalizedEmailsPlaceholder')"
-      rows="3"
-      autocomplete="off"
-      autocorrect="off"
-      autocapitalize="off"
-      spellcheck="false"
-      multiline
-      readonly
-      monospace
-    />
-    <div class="mt-4 flex justify-center gap-2">
+    <div flex flex-wrap justify-center gap-2>
       <c-button @click="emails = ''">
-        {{ $t('tools.email-normalizer.clearButton') }}
+        {{ t('common.clear') }}
       </c-button>
-      <c-button :disabled="!normalizedEmails" @click="copy()">
-        {{ $t('tools.email-normalizer.copyButton') }}
+      <c-button :disabled="!output" :aria-disabled="!output" @click="copy()">
+        {{ t('tools.email-normalizer.copyButton') }}
       </c-button>
     </div>
   </div>

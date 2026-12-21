@@ -3,7 +3,7 @@ import { type FormatOptionsWithLanguage, format as formatSQL } from 'sql-formatt
 import TextareaCopyable from '@/components/TextareaCopyable.vue';
 import { useStyleStore } from '@/stores/style.store';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const inputElement = ref<HTMLElement>();
 const styleStore = useStyleStore();
@@ -28,12 +28,23 @@ const indentStyleOptions = computed(() => [
 ]);
 
 const rawSQL = ref('select field1,field2,field3 from my_table where my_condition;');
-const prettySQL = computed(() => formatSQL(rawSQL.value, config));
+const prettySQL = computed(() => {
+  if (!rawSQL.value.trim()) {
+    return '';
+  }
+  try {
+    return formatSQL(rawSQL.value, config);
+  }
+  catch {
+    // Incomplete statements are common while typing. Never show stale output.
+    return undefined;
+  }
+});
 </script>
 
 <template>
   <div style="flex: 0 0 100%">
-    <div style="max-width: 600px" :class="{ 'flex-col': styleStore.isSmallScreen }" mx-auto mb-5 flex gap-2>
+    <div :key="locale" style="max-width: 600px" :class="{ 'flex-col': styleStore.isSmallScreen }" mx-auto mb-5 flex gap-2>
       <c-select
         v-model:value="config.language"
         flex-1
@@ -50,7 +61,7 @@ const prettySQL = computed(() => formatSQL(rawSQL.value, config));
           { label: 'Amazon Redshift', value: 'redshift' },
           { label: 'Spark', value: 'spark' },
           { label: 'Standard SQL', value: 'sql' },
-          { label: 'sqlite', value: 'sqlite' },
+          { label: 'SQLite', value: 'sqlite' },
           { label: 'SQL Server Transact-SQL', value: 'tsql' },
         ]"
       />
@@ -69,10 +80,15 @@ const prettySQL = computed(() => formatSQL(rawSQL.value, config));
     </div>
   </div>
 
-  <n-form-item :label="$t('tools.sql-prettify.inputLabel')">
+  <n-form-item
+    :label="$t('tools.sql-prettify.inputLabel')"
+    :validation-status="prettySQL === undefined ? 'error' : undefined"
+    :feedback="prettySQL === undefined ? t('tools.sql-prettify.invalidSql') : undefined"
+  >
     <c-input-text
       ref="inputElement"
       v-model:value="rawSQL"
+      test-id="input"
       :placeholder="$t('tools.sql-prettify.inputPlaceholder')"
       rows="20"
       multiline
@@ -84,7 +100,7 @@ const prettySQL = computed(() => formatSQL(rawSQL.value, config));
     />
   </n-form-item>
   <n-form-item :label="$t('tools.sql-prettify.outputLabel')">
-    <TextareaCopyable :value="prettySQL" language="sql" :follow-height-of="inputElement" />
+    <TextareaCopyable :value="prettySQL ?? ''" language="sql" :follow-height-of="inputElement" />
   </n-form-item>
 </template>
 

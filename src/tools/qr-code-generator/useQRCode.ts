@@ -14,24 +14,43 @@ export function useQRCode({
   options?: QRCodeToDataURLOptions
 }) {
   const qrcode = ref('');
-
+  const failed = ref(false);
   watch(
     [text, background, foreground, errorCorrectionLevel].filter(isRef),
-    async () => {
-      if (get(text)) {
-        qrcode.value = await QRCode.toDataURL(get(text).trim(), {
+    async (_, __, onCleanup) => {
+      let active = true;
+      onCleanup(() => {
+        active = false;
+      });
+      qrcode.value = '';
+      failed.value = false;
+      const value = get(text);
+      if (!value.trim()) {
+        return;
+      }
+
+      try {
+        const url = await QRCode.toDataURL(value, {
+          ...options,
           color: {
             dark: get(foreground),
             light: get(background),
             ...options?.color,
           },
           errorCorrectionLevel: get(errorCorrectionLevel) ?? 'M',
-          ...options,
         });
+        if (active) {
+          qrcode.value = url;
+        }
+      }
+      catch {
+        if (active) {
+          failed.value = true;
+        }
       }
     },
     { immediate: true },
   );
 
-  return { qrcode };
+  return { qrcode, failed };
 }

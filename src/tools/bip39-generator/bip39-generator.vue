@@ -4,23 +4,17 @@ import {
   chineseTraditionalWordList,
   czechWordList,
   englishWordList,
-  entropyToMnemonic,
   frenchWordList,
-  generateEntropy,
   italianWordList,
   japaneseWordList,
   koreanWordList,
-  mnemonicToEntropy,
   portugueseWordList,
   spanishWordList,
 } from '@it-tools/bip39';
-import { Copy, Refresh } from '@vicons/tabler';
 import { useI18n } from 'vue-i18n';
 
+import { decodeMnemonic, encodeMnemonic, sizes } from './bip39-generator.service';
 import { useCopy } from '@/composable/copy';
-import { useValidation } from '@/composable/validation';
-import { isNotThrowing } from '@/utils/boolean';
-import { withDefaultOnError } from '@/utils/defaults';
 
 const { t } = useI18n();
 
@@ -37,111 +31,98 @@ const wordLists = {
   spanish: spanishWordList,
 };
 
-const languageOptions = computed(() => [
-  { label: t('tools.bip39-generator.languages.english'), value: 'english' },
-  { label: t('tools.bip39-generator.languages.chineseSimplified'), value: 'chineseSimplified' },
-  { label: t('tools.bip39-generator.languages.chineseTraditional'), value: 'chineseTraditional' },
-  { label: t('tools.bip39-generator.languages.czech'), value: 'czech' },
-  { label: t('tools.bip39-generator.languages.french'), value: 'french' },
-  { label: t('tools.bip39-generator.languages.italian'), value: 'italian' },
-  { label: t('tools.bip39-generator.languages.japanese'), value: 'japanese' },
-  { label: t('tools.bip39-generator.languages.korean'), value: 'korean' },
-  { label: t('tools.bip39-generator.languages.portuguese'), value: 'portuguese' },
-  { label: t('tools.bip39-generator.languages.spanish'), value: 'spanish' },
-]);
-
-const entropy = ref(generateEntropy());
-const passphraseInput = ref('');
-
 const language = ref<keyof typeof wordLists>('english');
-const passphrase = computed({
-  get() {
-    return withDefaultOnError(() => entropyToMnemonic(entropy.value, wordLists[language.value]), passphraseInput.value);
-  },
-  set(value: string) {
-    passphraseInput.value = value;
-    entropy.value = withDefaultOnError(() => mnemonicToEntropy(value, wordLists[language.value]), '');
-  },
-});
+const size = ref(128);
+const entropy = ref('');
+const mnemonic = ref('');
+const source = ref<'hex' | 'words'>('hex');
+const { copy } = useCopy({ text: () => t('common.copied') });
 
-const entropyValidation = useValidation<string>({
-  source: entropy,
-  rules: computed(() => [
-    {
-      validator: (value: string) => value === '' || (value.length <= 32 && value.length >= 16 && value.length % 4 === 0),
-      message: t('tools.bip39-generator.entropyLengthError'),
-    },
-    {
-      validator: (value: string) => /^[a-fA-F0-9]*$/.test(value),
-      message: t('tools.bip39-generator.entropyHexError'),
-    },
-  ]),
-});
-
-const mnemonicValidation = useValidation<string>({
-  source: passphrase,
-  rules: computed(() => [
-    {
-      validator: (value: string) => isNotThrowing(() => mnemonicToEntropy(value, wordLists[language.value])),
-      message: t('tools.bip39-generator.invalidMnemonic'),
-    },
-  ]),
-});
-
-function refreshEntropy() {
-  entropy.value = generateEntropy();
+function fromHex(value: string) {
+  source.value = 'hex';
+  entropy.value = value.trim();
+  mnemonic.value = encodeMnemonic(entropy.value, wordLists[language.value]);
 }
 
-const { copy: copyEntropy } = useCopy({ source: entropy });
-const { copy: copyPassphrase } = useCopy({ source: passphrase });
+function fromWords(value: string) {
+  source.value = 'words';
+  mnemonic.value = value;
+  entropy.value = decodeMnemonic(value, wordLists[language.value]);
+}
+
+watch(language, () => {
+  if (entropy.value || source.value === 'hex') {
+    fromHex(entropy.value);
+  }
+  else {
+    fromWords(mnemonic.value);
+  }
+});
+
+function randomExample() {
+  const bytes = crypto.getRandomValues(new Uint8Array(size.value / 8));
+  fromHex(Array.from(bytes, n => n.toString(16).padStart(2, '0')).join(''));
+}
+
+const valid = computed(() => !!entropy.value && !!mnemonic.value);
 </script>
 
 <template>
-  <div>
-    <n-grid cols="3" x-gap="12">
-      <n-gi span="1">
-        <c-select
-          v-model:value="language"
-          searchable
-          :label="t('tools.bip39-generator.language')"
-          :options="languageOptions"
-        />
-      </n-gi>
-      <n-gi span="2">
-        <n-form-item
-          :label="t('tools.bip39-generator.entropySeed')"
-          :feedback="entropyValidation.message"
-          :validation-status="entropyValidation.status"
-        >
-          <n-input-group>
-            <c-input-text v-model:value="entropy" :placeholder="t('tools.bip39-generator.entropyPlaceholder')" />
-
-            <c-button @click="refreshEntropy()">
-              <n-icon size="22">
-                <Refresh />
-              </n-icon>
-            </c-button>
-            <c-button @click="copyEntropy(undefined, { notificationMessage: t('tools.bip39-generator.entropyCopied') })">
-              <n-icon size="22">
-                <Copy />
-              </n-icon>
-            </c-button>
-          </n-input-group>
-        </n-form-item>
-      </n-gi>
-    </n-grid>
-    <n-form-item
-      :label="t('tools.bip39-generator.passphrase')"
-      :feedback="mnemonicValidation.message"
-      :validation-status="mnemonicValidation.status"
-    >
-      <n-input-group>
-        <c-input-text v-model:value="passphrase" :placeholder="t('tools.bip39-generator.mnemonicPlaceholder')" raw-text />
-
-        <c-button @click="copyPassphrase(undefined, { notificationMessage: t('tools.bip39-generator.passphraseCopied') })">
-          <n-icon size="22" :component="Copy" />
+  <div min-w-0 w-full flex flex-col gap-3>
+    <p>{{ t('tools.bip39-generator.warning') }}</p>
+    <div flex flex-wrap items-end gap-3>
+      <label>
+        {{ t('tools.bip39-generator.language') }}
+        <select v-model="language" data-test-id="language">
+          <option v-for="key in Object.keys(wordLists)" :key="key" :value="key">{{ t(`tools.bip39-generator.languages.${key}`) }}</option>
+        </select>
+      </label>
+      <label>
+        {{ t('tools.bip39-generator.size') }}
+        <select v-model.number="size" data-test-id="size">
+          <option v-for="bits in sizes" :key="bits" :value="bits">{{ t('tools.bip39-generator.words', { count: bits * 3 / 32 }) }}</option>
+        </select>
+      </label>
+      <c-button data-test-id="random" @click="randomExample">
+        {{ t('tools.bip39-generator.random') }}
+      </c-button>
+    </div>
+    <c-input-text
+      :value="entropy" :label="t('tools.bip39-generator.entropySeed')" test-id="entropy"
+      :placeholder="t('tools.bip39-generator.entropyPlaceholder')" raw-text monospace clearable @update:value="fromHex"
+    />
+    <c-input-text
+      :value="mnemonic" :label="t('tools.bip39-generator.mnemonic')" test-id="words"
+      :placeholder="t('tools.bip39-generator.mnemonicPlaceholder')" raw-text multiline rows="4" autosize @update:value="fromWords"
+    />
+    <c-alert v-if="!valid && (entropy || mnemonic)" role="alert">
+      {{ source === 'hex' ? t('tools.bip39-generator.entropyError') : t('tools.bip39-generator.invalidMnemonic') }}
+    </c-alert>
+    <div flex flex-wrap justify-center gap-2>
+      <template v-if="valid">
+        <c-button data-test-id="copy-hex" @click="copy(entropy)">
+          {{ t('tools.bip39-generator.copyEntropy') }}
         </c-button>
-      </n-input-group>
-    </n-form-item>
+        <c-button data-test-id="copy-words" @click="copy(encodeMnemonic(entropy, wordLists[language]))">
+          {{ t('tools.bip39-generator.copyWords') }}
+        </c-button>
+      </template>
+      <c-button data-test-id="clear" @click="fromHex('')">
+        {{ t('common.clear') }}
+      </c-button>
+    </div>
   </div>
 </template>
+
+<style scoped>
+select {
+  display: block;
+  margin-top: 4px;
+  background: transparent;
+  color: inherit;
+  padding: 8px;
+  border: 1px solid #8888;
+  border-radius: 6px;
+}
+option { color: CanvasText; background: Canvas; }
+</style>

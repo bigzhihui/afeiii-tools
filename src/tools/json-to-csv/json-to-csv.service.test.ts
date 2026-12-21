@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { convertArrayToCsv, getHeaders } from './json-to-csv.service';
+import { convertArrayToCsv, getHeaders, parseRows } from './json-to-csv.service';
 
 describe('json-to-csv service', () => {
+  it('accepts single objects and preserves nested JSON and long IDs', () => {
+    const array = parseRows('{"id":9007199254740993,"address":{"zip":"001"},"list":[1,2]}')!;
+    expect(convertArrayToCsv({ array })).toBe('id,address,list\n9007199254740993,"{""zip"":""001""}","[1,2]"');
+  });
+
+  it('quotes header and cell delimiters and keeps embedded newlines', () => {
+    const array = [{ 'a,b': 'A\nB', 'note': 'he said "hi"' }];
+    expect(convertArrayToCsv({ array })).toBe('"a,b",note\n"A\nB","he said ""hi"""');
+  });
+
+  it('distinguishes missing headers from syntax errors', () => {
+    for (const input of ['null', '[]', '{}', '[1,2]', '[{},null]', '[[]]']) {
+      expect(parseRows(input)).toBeNull();
+    }
+    expect(() => parseRows('{bad')).toThrow();
+  });
+
   describe('getHeaders', () => {
     it('extracts all the keys from the array of objects', () => {
       expect(getHeaders({ array: [{ a: 1, b: 2 }, { a: 3, c: 4 }] })).toEqual(['a', 'b', 'c']);
@@ -82,7 +99,7 @@ describe('json-to-csv service', () => {
 
       expect(convertArrayToCsv({ array })).toMatchInlineSnapshot(`
         "a,b
-        hello \\\\\\"world\\\\\\",2"
+        \\"hello \\"\\"world\\"\\"\\",2"
       `);
     });
   });

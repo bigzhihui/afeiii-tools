@@ -1,112 +1,58 @@
 <script setup lang="ts">
-import type { Colord } from 'colord';
-import { colord, extend } from 'colord';
-import _ from 'lodash';
-import cmykPlugin from 'colord/plugins/cmyk';
-import hwbPlugin from 'colord/plugins/hwb';
-import namesPlugin from 'colord/plugins/names';
-import lchPlugin from 'colord/plugins/lch';
-import { buildColorFormat } from './color-converter.models';
-
-extend([cmykPlugin, hwbPlugin, namesPlugin, lchPlugin]);
+import { type ColorField, convertColor, examples } from './color-converter.models';
+import InputCopyable from '@/components/InputCopyable.vue';
+import { useStyleStore } from '@/stores/style.store';
 
 const { t } = useI18n();
-
-const formatLabels = computed<Record<string, string>>(() => ({
-  picker: t('tools.color-converter.colorPicker'),
-  name: t('tools.color-converter.colorName'),
-}));
-
-const getLabel = (key: string, defaultLabel: string) => formatLabels.value[key] ?? defaultLabel;
-
-const formats = {
-  picker: buildColorFormat({
-    label: 'color picker',
-    format: (v: Colord) => v.toHex(),
-    type: 'color-picker',
-  }),
-  hex: buildColorFormat({
-    label: 'hex',
-    format: (v: Colord) => v.toHex(),
-    placeholder: 'e.g. #ff0000',
-  }),
-  rgb: buildColorFormat({
-    label: 'rgb',
-    format: (v: Colord) => v.toRgbString(),
-    placeholder: 'e.g. rgb(255, 0, 0)',
-  }),
-  hsl: buildColorFormat({
-    label: 'hsl',
-    format: (v: Colord) => v.toHslString(),
-    placeholder: 'e.g. hsl(0, 100%, 50%)',
-  }),
-  hwb: buildColorFormat({
-    label: 'hwb',
-    format: (v: Colord) => v.toHwbString(),
-    placeholder: 'e.g. hwb(0, 0%, 0%)',
-  }),
-  lch: buildColorFormat({
-    label: 'lch',
-    format: (v: Colord) => v.toLchString(),
-    placeholder: 'e.g. lch(53.24, 104.55, 40.85)',
-  }),
-  cmyk: buildColorFormat({
-    label: 'cmyk',
-    format: (v: Colord) => v.toCmykString(),
-    placeholder: 'e.g. cmyk(0, 100%, 100%, 0)',
-  }),
-  name: buildColorFormat({
-    label: 'name',
-    format: (v: Colord) => v.toName({ closest: true }) ?? t('tools.color-converter.unknown'),
-    placeholder: 'e.g. red',
-  }),
-};
-
-updateColorValue(colord('#1ea54c'));
-
-function updateColorValue(value: Colord | undefined, omitLabel?: string) {
-  if (value === undefined) {
-    return;
-  }
-
-  if (!value.isValid()) {
-    return;
-  }
-
-  _.forEach(formats, ({ value: valueRef, format }, key) => {
-    if (key !== omitLabel) {
-      valueRef.value = format(value);
-    }
+const styleStore = useStyleStore();
+const source = ref<{ field: ColorField; value: string }>({ field: 'hex', value: '#1ea54c' });
+const converted = computed(() => convertColor(source.value.field, source.value.value));
+const fields = computed(() => {
+  return (Object.keys(examples) as (keyof typeof examples)[]).map((key) => {
+    const value = source.value.field === key ? source.value.value : converted.value?.[key] ?? '';
+    return {
+      key,
+      value,
+      label: key === 'name' ? t('tools.color-converter.colorName') : key.toUpperCase(),
+      placeholder: key === 'name' && converted.value && !converted.value.name ? t('tools.color-converter.unknown') : examples[key],
+    };
   });
-}
+});
 </script>
 
 <template>
   <c-card>
-    <template v-for="({ label, parse, placeholder, validation, type }, key) in formats" :key="key">
-      <input-copyable
-        v-if="type === 'text'"
-        v-model:value="formats[key].value.value"
+    <n-form-item
+      :label="t('tools.color-converter.colorPicker')"
+      :label-placement="styleStore.isSmallScreen ? 'top' : 'left'"
+      label-width="110"
+      :show-feedback="false"
+    >
+      <n-color-picker
+        :value="converted?.hex ?? null"
+        placement="bottom-end"
+        @update:value="(value: string) => source = { field: 'picker', value }"
+      />
+    </n-form-item>
+    <div v-for="{ key, label, placeholder, value } in fields" :key="key" mt-2>
+      <InputCopyable
         :test-id="`input-${key}`"
-        :label="`${getLabel(key, label)}:`"
-        label-position="left"
-        label-width="120px"
-        label-align="right"
+        :value="value"
+        :label="label"
+        :label-position="styleStore.isSmallScreen ? 'top' : 'left'"
+        :label-width="styleStore.isSmallScreen ? 'auto' : '110px'"
+        :label-align="styleStore.isSmallScreen ? 'left' : 'right'"
         :placeholder="placeholder"
-        :validation="validation"
+        :multiline="styleStore.isSmallScreen && (key === 'cmyk' || key === 'lch')"
+        rows="2"
+        :copy-disabled="!converted || !value"
         raw-text
         clearable
-        mt-2
-        @update:value="(v:string) => updateColorValue(parse(v), key)"
+        @update:value="(text: string) => source = { field: key, value: text }"
       />
-
-      <n-form-item v-else-if="type === 'color-picker'" :label="`${getLabel(key, label)}:`" label-width="120" label-placement="left" :show-feedback="false">
-        <n-color-picker
-          v-model:value="formats[key].value.value"
-          placement="bottom-end"
-          @update:value="(v:string) => updateColorValue(parse(v), key)"
-        />
-      </n-form-item>
-    </template>
+      <n-alert v-if="source.field === key && value.trim() && !converted" type="error" mt-2>
+        {{ t('tools.color-converter.invalid', [label, examples[key]]) }}
+      </n-alert>
+    </div>
   </c-card>
 </template>

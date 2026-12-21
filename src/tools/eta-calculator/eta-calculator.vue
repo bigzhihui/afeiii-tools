@@ -1,83 +1,73 @@
 <script setup lang="ts">
-import { addMilliseconds, formatRelative } from 'date-fns';
-import { enGB, zhCN } from 'date-fns/locale';
-import { formatMsDuration } from './eta-calculator.service';
+import { format } from 'date-fns';
+import { estimate, formatMsDuration } from './eta-calculator.service';
 
 const { t, locale } = useI18n();
-
-const unitCount = ref(3 * 62);
-const unitPerTimeSpan = ref(3);
-const timeSpan = ref(5);
-const timeSpanUnitMultiplier = ref(60000);
-const startedAt = ref(Date.now());
-
-const durationMs = computed(() => {
-  const timeSpanMs = timeSpan.value * timeSpanUnitMultiplier.value;
-
-  return unitCount.value / (unitPerTimeSpan.value / timeSpanMs);
-});
-
-const dateFnsLocale = computed(() => (locale.value === 'zh' ? zhCN : enGB));
-
-const endAt = computed(() =>
-  formatRelative(addMilliseconds(startedAt.value, durationMs.value), Date.now(), { locale: dateFnsLocale.value }),
-);
-
-const timeSpanOptions = computed(() => [
-  { label: t('tools.eta-calculator.units.milliseconds'), value: 1 },
-  { label: t('tools.eta-calculator.units.seconds'), value: 1000 },
-  { label: t('tools.eta-calculator.units.minutes'), value: 1000 * 60 },
-  { label: t('tools.eta-calculator.units.hours'), value: 1000 * 60 * 60 },
-  { label: t('tools.eta-calculator.units.days'), value: 1000 * 60 * 60 * 24 },
-]);
+const total = ref('186');
+const units = ref('3');
+const interval = ref('5');
+const multipliers = { milliseconds: 1, seconds: 1000, minutes: 60000, hours: 3600000, days: 86400000 };
+const multiplier = ref(multipliers.minutes);
+const localNow = () => format(new Date(), 'yyyy-MM-dd\'T\'HH:mm:ss');
+const start = ref(localNow());
+const result = computed(() => estimate(total.value, units.value, interval.value, multiplier.value, start.value));
 </script>
 
 <template>
-  <div>
-    <div text-justify op-70>
-      {{ $t('tools.eta-calculator.example') }}
+  <div flex flex-col gap-4>
+    <c-input-text v-model:value="total" :label="t('tools.eta-calculator.total')" placeholder="186" raw-text />
+    <div grid gap-3 sm:grid-cols-3>
+      <c-input-text v-model:value="units" :label="t('tools.eta-calculator.unitsPerSpan')" placeholder="3" raw-text />
+      <c-input-text v-model:value="interval" :label="t('tools.eta-calculator.interval')" placeholder="5" raw-text />
+      <label>
+        {{ t('tools.eta-calculator.unit') }}
+        <select v-model="multiplier">
+          <option v-for="(value, key) in multipliers" :key="key" :value="value">
+            {{ t(`tools.eta-calculator.units.${key}`) }}
+          </option>
+        </select>
+      </label>
     </div>
-    <n-divider />
-    <div flex gap-2>
-      <n-form-item :label="$t('tools.eta-calculator.elementCount')" flex-1>
-        <n-input-number v-model:value="unitCount" :min="1" />
-      </n-form-item>
-      <n-form-item :label="$t('tools.eta-calculator.startedAt')" flex-1>
-        <n-date-picker v-model:value="startedAt" type="datetime" />
-      </n-form-item>
+    <div flex flex-wrap items-end gap-2>
+      <label min-w-0 flex-1>
+        {{ t('tools.eta-calculator.startedAt') }}
+        <input v-model="start" type="datetime-local" step="1">
+      </label>
+      <c-button @click="start = localNow()">
+        {{ t('tools.eta-calculator.now') }}
+      </c-button>
     </div>
-
-    <p>{{ $t('tools.eta-calculator.unitConsumedTitle') }}</p>
-    <div flex flex-col items-baseline gap-y-2 md:flex-row>
-      <n-input-number v-model:value="unitPerTimeSpan" :min="1" />
-      <div flex items-baseline gap-2>
-        <span ml-2>{{ $t('tools.eta-calculator.in') }}</span>
-        <n-input-number v-model:value="timeSpan" min-w-130px :min="1" />
-        <c-select
-          v-model:value="timeSpanUnitMultiplier"
-          min-w-130px
-          :options="timeSpanOptions"
-        />
-      </div>
+    <div v-if="result.error" role="status">
+      {{ t(`tools.eta-calculator.${result.error}`) }}
     </div>
-
-    <n-divider />
-    <c-card mb-2>
-      <n-statistic :label="$t('tools.eta-calculator.totalDuration')">
-        {{ formatMsDuration(durationMs) }}
-      </n-statistic>
-    </c-card>
-    <c-card>
-      <n-statistic :label="$t('tools.eta-calculator.itWillEnd')">
-        {{ endAt }}
-      </n-statistic>
-    </c-card>
+    <template v-else-if="result.duration !== undefined">
+      <c-card :title="t('tools.eta-calculator.totalDuration')">
+        <span-copyable :value="formatMsDuration(result.duration, locale)" />
+      </c-card>
+      <c-card :title="t('tools.eta-calculator.itWillEnd')">
+        <span-copyable :value="result.end" />
+      </c-card>
+    </template>
   </div>
 </template>
 
-<style lang="less" scoped>
-.n-input-number,
-.n-date-picker {
+<style scoped>
+input, select {
+  display: block;
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  height: 36px;
+  margin-top: 5px;
+  padding: 0 8px;
+  border: 1px solid #8886;
+  border-radius: 4px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+option {
+  color: CanvasText;
+  background: Canvas;
 }
 </style>

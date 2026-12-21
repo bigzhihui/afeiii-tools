@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { computeChmodOctalRepresentation, computeChmodSymbolicRepresentation } from './chmod-calculator.service';
+import { computeChmodOctalRepresentation, computeChmodSymbolicRepresentation, parseChmod } from './chmod-calculator.service';
 
 describe('chmod-calculator', () => {
+  it('round-trips every three digit mode, including zero', () => {
+    for (let value = 0; value < 512; value++) {
+      const octal = value.toString(8).padStart(3, '0');
+      const permissions = parseChmod(octal)!;
+      expect(computeChmodOctalRepresentation({ permissions })).toBe(octal);
+    }
+    expect(computeChmodSymbolicRepresentation({ permissions: parseChmod('0640')! })).toBe('rw-r-----');
+    expect(computeChmodSymbolicRepresentation({ permissions: parseChmod('755')! })).toBe('rwxr-xr-x');
+  });
+
+  it('does not silently drop special bits or invalid digits', () => {
+    for (const value of ['4755', '888', '64', '', 'u+x']) {
+      expect(parseChmod(value)).toBeUndefined();
+    }
+  });
+
   describe('computeChmodOctalRepresentation', () => {
     it('get the octal representation from permissions', () => {
       expect(

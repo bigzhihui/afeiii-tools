@@ -1,52 +1,89 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n';
-import { generateKeyPair } from './rsa-key-pair-generator.service';
-import TextareaCopyable from '@/components/TextareaCopyable.vue';
-import { withDefaultOnErrorAsync } from '@/utils/defaults';
-import { useValidation } from '@/composable/validation';
-import { computedRefreshableAsync } from '@/composable/computedRefreshable';
+import { generateKeyPair, keySizes } from './rsa-key-pair-generator.service';
+import { useCopy } from '@/composable/copy';
 
 const { t } = useI18n();
+const { copy } = useCopy({ text: () => t('common.copied') });
+const bits = ref(keySizes[0]);
+const keys = shallowRef<Awaited<ReturnType<typeof generateKeyPair>>>();
+const busy = ref(false);
+const failed = ref(false);
+const visible = ref(false);
 
-const bits = ref(2048);
-const emptyCerts = { publicKeyPem: '', privateKeyPem: '' };
+function clear() {
+  keys.value = undefined;
+  visible.value = false;
+  failed.value = false;
+}
 
-const { attrs: bitsValidationAttrs } = useValidation<number>({
-  source: bits,
-  rules: computed(() => [
-    {
-      message: t('tools.rsa-key-pair-generator.bitsError'),
-      validator: (value: number) => value >= 256 && value <= 16384 && value % 8 === 0,
-    },
-  ]),
-});
-
-const [certs, refreshCerts] = computedRefreshableAsync(
-  () => withDefaultOnErrorAsync(() => generateKeyPair({ bits: bits.value }), emptyCerts),
-  emptyCerts,
-);
+async function generate() {
+  if (busy.value) {
+    return;
+  }
+  clear();
+  busy.value = true;
+  try {
+    keys.value = await generateKeyPair({ bits: bits.value });
+  }
+  catch {
+    failed.value = true;
+  }
+  finally {
+    busy.value = false;
+  }
+}
 </script>
 
 <template>
-  <div style="flex: 0 0 100%">
-    <div item-style="flex: 1 1 0" style="max-width: 600px" mx-auto flex gap-3>
-      <n-form-item :label="t('tools.rsa-key-pair-generator.bits')" v-bind="bitsValidationAttrs as any" label-placement="left" label-width="140">
-        <n-input-number v-model:value="bits" min="256" max="16384" step="8" />
-      </n-form-item>
-
-      <c-button @click="refreshCerts">
-        {{ t('tools.rsa-key-pair-generator.refreshKeyPair') }}
+  <div min-w-0 w-full flex flex-col gap-3>
+    <p>{{ t('tools.rsa-key-pair-generator.warning') }}</p>
+    <div flex flex-wrap items-center justify-center gap-3>
+      <label>
+        {{ t('tools.rsa-key-pair-generator.bits') }}
+        <select v-model.number="bits" :disabled="busy" data-test-id="bits" @change="clear">
+          <option v-for="n in keySizes" :key="n" :value="n">{{ n }}</option>
+        </select>
+      </label>
+      <c-button data-test-id="generate" :disabled="busy" :aria-disabled="busy" @click="generate">
+        {{ busy ? t('tools.rsa-key-pair-generator.pending') : t('tools.rsa-key-pair-generator.refreshKeyPair') }}
+      </c-button>
+      <c-button v-if="keys" data-test-id="clear" @click="clear">
+        {{ t('common.clear') }}
       </c-button>
     </div>
-  </div>
-
-  <div>
-    <h3>{{ t('tools.rsa-key-pair-generator.publicKey') }}</h3>
-    <TextareaCopyable :value="certs.publicKeyPem" />
-  </div>
-
-  <div>
-    <h3>{{ t('tools.rsa-key-pair-generator.privateKey') }}</h3>
-    <TextareaCopyable :value="certs.privateKeyPem" />
+    <c-alert v-if="failed" role="alert">
+      {{ t('tools.rsa-key-pair-generator.failed') }}
+    </c-alert>
+    <template v-if="keys">
+      <c-input-text :value="keys.publicKeyPem" :label="t('tools.rsa-key-pair-generator.publicKey')" test-id="public" multiline monospace readonly rows="6" raw-text />
+      <div flex flex-wrap justify-center gap-2>
+        <c-button data-test-id="copy-public" @click="copy(keys.publicKeyPem)">
+          {{ t('tools.rsa-key-pair-generator.copyPublic') }}
+        </c-button>
+        <c-button data-test-id="toggle" :aria-expanded="visible" @click="visible = !visible">
+          {{ visible ? t('tools.rsa-key-pair-generator.hide') : t('tools.rsa-key-pair-generator.show') }}
+        </c-button>
+      </div>
+      <template v-if="visible">
+        <c-input-text :value="keys.privateKeyPem" :label="t('tools.rsa-key-pair-generator.privateKey')" test-id="private" multiline monospace readonly rows="8" raw-text />
+        <div flex justify-center>
+          <c-button data-test-id="copy-private" @click="copy(keys.privateKeyPem)">
+            {{ t('tools.rsa-key-pair-generator.copyPrivate') }}
+          </c-button>
+        </div>
+      </template>
+    </template>
   </div>
 </template>
+
+<style scoped>
+select {
+  margin-left: 5px;
+  background: transparent;
+  color: inherit;
+  padding: 8px;
+  border: 1px solid #8888;
+  border-radius: 6px;
+}
+option { color: CanvasText; background: Canvas; }
+</style>

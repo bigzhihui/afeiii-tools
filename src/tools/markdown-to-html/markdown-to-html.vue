@@ -1,20 +1,38 @@
 <script setup lang="ts">
-import markdownit from 'markdown-it';
+import { renderForPrint, renderMarkdown } from './markdown-to-html.service';
 import TextareaCopyable from '@/components/TextareaCopyable.vue';
 
+const { t } = useI18n();
 const inputMarkdown = ref('');
-const outputHtml = computed(() => {
-  const md = markdownit();
-  return md.render(inputMarkdown.value);
+const outputHtml = computed(() => renderMarkdown(inputMarkdown.value));
+const printFailed = ref(false);
+watch(inputMarkdown, () => {
+  printFailed.value = false;
 });
 
 function printHtml() {
-  const w = window.open();
-  if (w === null) {
+  if (!outputHtml.value) {
     return;
   }
-  w.document.body.innerHTML = outputHtml.value;
-  w.print();
+
+  printFailed.value = false;
+  const popup = window.open();
+  if (!popup) {
+    printFailed.value = true;
+    return;
+  }
+
+  try {
+    popup.opener = null;
+    popup.document.title = t('tools.markdown-to-html.title');
+    popup.document.body.style.overflowWrap = 'anywhere';
+    popup.document.body.innerHTML = renderForPrint(inputMarkdown.value);
+    popup.print();
+  }
+  catch {
+    popup.close();
+    printFailed.value = true;
+  }
 }
 </script>
 
@@ -33,13 +51,22 @@ function printHtml() {
     <n-divider />
 
     <n-form-item :label="$t('tools.markdown-to-html.outputLabel')">
-      <TextareaCopyable :value="outputHtml" :word-wrap="true" language="html" />
+      <TextareaCopyable :value="outputHtml" class="html-result" language="html" />
     </n-form-item>
 
+    <n-alert v-if="printFailed" type="warning" mb-3>
+      {{ $t('tools.markdown-to-html.printFailed') }}
+    </n-alert>
     <div flex justify-center>
-      <n-button @click="printHtml">
+      <n-button :disabled="!outputHtml" @click="printHtml">
         {{ $t('tools.markdown-to-html.printPdf') }}
       </n-button>
     </div>
   </div>
 </template>
+
+<style scoped>
+.html-result :deep(.n-scrollbar) {
+  max-width: calc(100% - 38px);
+}
+</style>

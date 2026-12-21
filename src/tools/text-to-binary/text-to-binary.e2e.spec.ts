@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('Tool - Text to ASCII binary', () => {
+test.describe('Tool - Text to binary (UTF-8)', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/text-to-binary');
   });
 
   test('Has correct title', async ({ page }) => {
-    await expect(page).toHaveTitle('Text to ASCII binary - Thirteen Months Toolbox');
+    await expect(page).toHaveTitle('Text to binary (UTF-8) - Thirteen Months Toolbox');
   });
 
   test('Text to binary conversion', async ({ page }) => {

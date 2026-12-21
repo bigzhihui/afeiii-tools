@@ -9,7 +9,7 @@ export const musicSong: OGSchemaType = {
       type: 'input',
       label: 'tools.og-meta-generator.fields.disc',
       placeholder: 'tools.og-meta-generator.placeholders.songDisc',
-      key: 'music:album:disk',
+      key: 'music:album:disc',
     },
     { type: 'input', label: 'tools.og-meta-generator.fields.track', placeholder: 'tools.og-meta-generator.placeholders.songTrack', key: 'music:album:track' },
     {

@@ -1,79 +1,67 @@
 <script setup lang="ts">
-// The larger PDF toolkit is a sister site, pdf.afeiii.com, which runs the
-// open-source BentoPDF. This page introduces it and links there.
-const { t } = useI18n();
+import PdfPracticeDownload from '@/components/PdfPracticeDownload.vue';
 
-const siteUrl = 'https://pdf.afeiii.com';
-const sourceUrl = 'https://github.com/bigzhihui/afeiii-pdf';
+const { t, locale } = useI18n();
+const site = computed(() => locale.value.startsWith('zh') ? 'https://pdf.afeiii.com/zh/' : 'https://pdf.afeiii.com/');
+const tools = ['ocr-pdf', 'compress-pdf', 'edit-pdf', 'pdf-to-word'];
 </script>
 
 <template>
-  <div>
-    <c-card>
-      <p class="about">
-        {{ t('tools.more-pdf-tools.about') }}
-      </p>
-
-      <h3 class="section-title">
-        {{ t('tools.more-pdf-tools.notesTitle') }}
-      </h3>
-      <ul class="notes">
-        <li data-test-id="more-pdf-tools-privacy">
-          {{ t('tools.more-pdf-tools.privacy') }}
-        </li>
-        <li>{{ t('tools.more-pdf-tools.browser') }}</li>
-        <li>{{ t('tools.more-pdf-tools.firstLoad') }}</li>
-        <li>{{ t('tools.more-pdf-tools.ocr') }}</li>
-        <li>{{ t('tools.more-pdf-tools.office') }}</li>
-      </ul>
-
-      <c-button
-        mt-4
-        w-full
-        type="primary"
-        :href="siteUrl"
-        target="_blank"
-        rel="noopener"
-        data-test-id="more-pdf-tools-open"
+  <div min-w-0 w-full>
+    <p mb-3 mt-0>
+      {{ t('tools.more-pdf-tools.about') }}
+    </p>
+    <div class="tasks">
+      <a
+        v-for="slug in tools" :key="slug" :href="site + slug" :data-test-id="slug"
+        target="_blank" rel="noopener noreferrer"
       >
-        {{ t('tools.more-pdf-tools.open') }}
-      </c-button>
-    </c-card>
-
-    <c-card mt-3>
-      <h3 class="section-title first">
-        {{ t('tools.more-pdf-tools.sourceTitle') }}
-      </h3>
-      <p class="about">
-        {{ t('tools.more-pdf-tools.source') }}
+        <strong>{{ t(`tools.more-pdf-tools.tasks.${slug}.title`) }} ↗</strong>
+        <span>{{ t(`tools.more-pdf-tools.tasks.${slug}.hint`) }}</span>
+      </a>
+    </div>
+    <p data-test-id="more-pdf-tools-privacy">
+      {{ t('tools.more-pdf-tools.privacy') }}
+    </p>
+    <c-card :title="t('tools.more-pdf-tools.practice')">
+      <p mt-0>
+        {{ t('tools.more-pdf-tools.steps') }}
       </p>
-
-      <c-button mt-3 :href="sourceUrl" target="_blank" rel="noopener" data-test-id="more-pdf-tools-repo">
-        {{ t('tools.more-pdf-tools.repo') }}
-      </c-button>
+      <PdfPracticeDownload kind="scan">
+        {{ t('tools.more-pdf-tools.sample') }}
+      </PdfPracticeDownload>
     </c-card>
+    <div mt-4 flex flex-wrap items-center gap-3>
+      <a :href="site" target="_blank" rel="noopener noreferrer" data-test-id="more-pdf-tools-open">
+        {{ t('tools.more-pdf-tools.open') }} ↗
+      </a>
+      <a href="https://github.com/bigzhihui/afeiii-pdf" target="_blank" rel="noopener noreferrer" data-test-id="more-pdf-tools-repo">
+        {{ t('tools.more-pdf-tools.repo') }} ↗
+      </a>
+    </div>
   </div>
 </template>
 
-<style lang="less" scoped>
-.about {
-  margin: 0;
-  line-height: 1.7;
+<style scoped>
+.tasks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
 }
-
-.section-title {
-  margin: 20px 0 8px;
-  font-size: 15px;
-  font-weight: 600;
+a {
+  color: inherit;
+  text-underline-offset: 3px;
 }
-
-.section-title.first {
-  margin-top: 0;
+.tasks a {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 6px;
+  border: 1px solid #8886;
+  text-decoration: none;
 }
-
-.notes {
-  margin: 0;
-  padding-left: 20px;
-  line-height: 1.9;
+.tasks a:hover, .tasks a:focus-visible {
+  border-color: currentColor;
 }
+.tasks span { opacity: 0.8; }
 </style>

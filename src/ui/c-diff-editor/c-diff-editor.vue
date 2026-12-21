@@ -1,24 +1,15 @@
 <script setup lang="ts">
-import * as monaco from 'monaco-editor';
-import { useI18n } from 'vue-i18n';
+import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
+import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
+import 'monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.css';
 import { useStyleStore } from '@/stores/style.store';
 
-const props = withDefaults(
-  defineProps<{
-    options?: monaco.editor.IDiffEditorOptions
-    originalText?: string
-    modifiedText?: string
-  }>(),
-  {
-    options: () => ({}),
-    originalText: undefined,
-    modifiedText: undefined,
-  },
-);
+const props = defineProps<{
+  originalText: string
+  modifiedText: string
+}>();
 
-const { t } = useI18n();
-const { options } = toRefs(props);
-
+window.MonacoEnvironment ??= { getWorker: () => new EditorWorker() };
 const editorContainer = ref<HTMLElement | null>(null);
 let editor: monaco.editor.IStandaloneDiffEditor | null = null;
 
@@ -48,15 +39,10 @@ watch(
   { immediate: true },
 );
 
-watch(
-  () => options.value,
-  options => editor?.updateOptions(options),
-  { immediate: true, deep: true },
-);
+watch(() => props.originalText, value => editor?.getModel()?.original.setValue(value));
+watch(() => props.modifiedText, value => editor?.getModel()?.modified.setValue(value));
 
-useResizeObserver(editorContainer, () => {
-  editor?.layout();
-});
+useResizeObserver(editorContainer, () => editor?.layout());
 
 onMounted(() => {
   if (!editorContainer.value) {
@@ -64,22 +50,32 @@ onMounted(() => {
   }
 
   editor = monaco.editor.createDiffEditor(editorContainer.value, {
-    originalEditable: true,
-    minimap: {
-      enabled: false,
-    },
+    readOnly: true,
+    renderSideBySide: false,
+    renderOverviewRuler: false,
+    lineNumbersMinChars: 3,
+    lineDecorationsWidth: 18,
+    ignoreTrimWhitespace: false,
+    renderWhitespace: 'all',
+    minimap: { enabled: false },
+    scrollBeyondLastLine: false,
+    wordWrap: 'on',
   });
-
-  const orig = props.originalText ?? t('tools.text-diff.originalTextPlaceholder');
-  const mod = props.modifiedText ?? t('tools.text-diff.modifiedTextPlaceholder');
-
   editor.setModel({
-    original: monaco.editor.createModel(orig, 'txt'),
-    modified: monaco.editor.createModel(mod, 'txt'),
+    original: monaco.editor.createModel(props.originalText, 'plaintext'),
+    modified: monaco.editor.createModel(props.modifiedText, 'plaintext'),
   });
+});
+
+onBeforeUnmount(() => {
+  const models = editor?.getModel();
+  editor?.dispose();
+  editor = null;
+  models?.original.dispose();
+  models?.modified.dispose();
 });
 </script>
 
 <template>
-  <div ref="editorContainer" h-600px />
+  <div ref="editorContainer" h-260px />
 </template>

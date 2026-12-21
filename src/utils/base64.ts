@@ -8,56 +8,38 @@ function textToBase64(str: string, { makeUrlSafe = false }: { makeUrlSafe?: bool
 }
 
 function base64ToText(str: string, { makeUrlSafe = false }: { makeUrlSafe?: boolean } = {}) {
-  if (!isValidBase64(str, { makeUrlSafe })) {
-    throw new Error('Incorrect base64 string');
-  }
-
-  let cleanStr = removePotentialDataAndMimePrefix(str);
-  if (makeUrlSafe) {
-    cleanStr = unURI(cleanStr);
-  }
-
-  try {
-    return Base64.decode(cleanStr);
-  }
-  catch (_) {
-    throw new Error('Incorrect base64 string');
-  }
+  const bytes = decodeBytes(str, makeUrlSafe);
+  // Binary files are valid Base64 but must not be silently converted to replacement characters.
+  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
 }
 
 function removePotentialDataAndMimePrefix(str: string) {
-  return str.replace(/^data:.*?;base64,/, '');
+  return str.replace(/^data:[^,]*;base64,/i, '');
+}
+
+function decodeBytes(str: string, urlSafe: boolean) {
+  const input = removePotentialDataAndMimePrefix(str.trim()).replace(/[ \t\r\n]/g, '');
+  const standard = urlSafe ? input.replace(/-/g, '+').replace(/_/g, '/') : input;
+  const bytes = Base64.toUint8Array(standard);
+  const encoded = Base64.fromUint8Array(bytes);
+  // The library ignores stray characters. Compare against a canonical encoding in the requested alphabet.
+  const expected = urlSafe ? encoded.replace(/\+/g, '-').replace(/\//g, '_') : encoded;
+  if (input !== expected && !(urlSafe && input === expected.replace(/=+$/, ''))) {
+    throw new Error('Incorrect base64 string');
+  }
+  return bytes;
 }
 
 function isValidBase64(str: string, { makeUrlSafe = false }: { makeUrlSafe?: boolean } = {}) {
-  let cleanStr = removePotentialDataAndMimePrefix(str);
-  if (makeUrlSafe) {
-    cleanStr = unURI(cleanStr);
-  }
-
   try {
-    const reEncodedBase64 = Base64.fromUint8Array(Base64.toUint8Array(cleanStr));
-    if (makeUrlSafe) {
-      return removePotentialPadding(reEncodedBase64) === cleanStr;
-    }
-    return reEncodedBase64 === cleanStr.replace(/\s/g, '');
+    decodeBytes(str, makeUrlSafe);
+    return true;
   }
-  catch (err) {
+  catch {
     return false;
   }
 }
 
 function makeUriSafe(encoded: string) {
   return encoded.replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
-}
-
-function unURI(encoded: string): string {
-  return encoded
-    .replace(/-/g, '+')
-    .replace(/_/g, '/')
-    .replace(/[^A-Za-z0-9+/]/g, '');
-}
-
-function removePotentialPadding(str: string) {
-  return str.replace(/=/g, '');
 }

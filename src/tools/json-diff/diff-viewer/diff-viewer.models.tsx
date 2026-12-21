@@ -1,5 +1,6 @@
 import _ from 'lodash';
 import type { ArrayDifference, Difference, ObjectDifference } from '../json-diff.types';
+import { stringifyJson } from '@/utils/json-integers';
 import { useCopy } from '@/composable/copy';
 
 export function DiffRootViewer({ diff }: { diff: Difference }) {
@@ -103,7 +104,7 @@ function formatValue(value: unknown) {
     return 'null';
   }
 
-  return JSON.stringify(value);
+  return stringifyJson(value);
 }
 
 function Value({ value, status }: { value: unknown; status: string }) {

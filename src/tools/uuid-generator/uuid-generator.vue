@@ -1,127 +1,73 @@
 <script setup lang="ts">
-import { v1 as generateUuidV1, v3 as generateUuidV3, v4 as generateUuidV4, v5 as generateUuidV5, NIL as nilUuid } from 'uuid';
+import { validate } from 'uuid';
+import { generateUuids, namespaces, versions } from './uuid-generator.service';
+import GenerationCount from '@/components/GenerationCount.vue';
 import { useCopy } from '@/composable/copy';
-import { computedRefreshable } from '@/composable/computedRefreshable';
-import { withDefaultOnError } from '@/utils/defaults';
+import { generationCount } from '@/utils/generation-count';
 
 const { t } = useI18n();
-
-const versions = ['NIL', 'v1', 'v3', 'v4', 'v5'] as const;
-
 const version = useStorage<typeof versions[number]>('uuid-generator:version', 'v4');
-const count = useStorage('uuid-generator:quantity', 1);
-const v35Args = ref({ namespace: '6ba7b811-9dad-11d1-80b4-00c04fd430c8', name: '' });
-
-const validUuidRules = computed(() => [
-  {
-    message: t('tools.uuid-generator.invalid'),
-    validator: (value: string) => {
-      if (value === nilUuid) {
-        return true;
-      }
-
-      return Boolean(value.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/));
-    },
-  },
-]);
-
-const generators = {
-  NIL: () => nilUuid,
-  v1: (index: number) => generateUuidV1({
-    clockseq: index,
-    msecs: Date.now(),
-    nsecs: Math.floor(Math.random() * 10000),
-    node: Array.from({ length: 6 }, () => Math.floor(Math.random() * 256)),
-  }),
-  v3: () => generateUuidV3(v35Args.value.name, v35Args.value.namespace),
-  v4: () => generateUuidV4(),
-  v5: () => generateUuidV5(v35Args.value.name, v35Args.value.namespace),
-};
-
-const [uuids, refreshUUIDs] = computedRefreshable(() => withDefaultOnError(() =>
-  Array.from({ length: count.value }, (_ignored, index) => {
-    const generator = generators[version.value] ?? generators.NIL;
-    return generator(index);
-  }).join('\n'), ''));
-
-const { copy } = useCopy({ source: uuids, text: t('tools.uuid-generator.copied') });
+if (!versions.includes(version.value)) {
+  version.value = 'v4';
+}
+const quantity = useStorage('uuid-generator:quantity', '1');
+const count = computed(() => generationCount(quantity.value, 50));
+const namespace = ref<string>(namespaces.URL);
+const name = ref('');
+const batch = computed(() => version.value === 'v1' || version.value === 'v4');
+const uuids = ref('');
+function refresh() {
+  uuids.value = generateUuids(version.value, count.value, namespace.value, name.value);
+}
+watch([version, count, namespace, name], refresh, { immediate: true });
+const error = computed(() => {
+  if (uuids.value) {
+    return '';
+  }
+  if (batch.value) {
+    return t('tools.uuid-generator.invalidCount');
+  }
+  return validate(namespace.value.trim()) ? t('tools.uuid-generator.invalidName') : t('tools.uuid-generator.invalid');
+});
+const { copy } = useCopy({ source: uuids, text: () => t('common.copied') });
 </script>
 
 <template>
-  <div>
-    <c-buttons-select v-model:value="version" :options="versions" :label="t('tools.uuid-generator.version')" label-width="100px" mb-2 />
-
-    <div mb-2 flex items-center>
-      <span w-100px>{{ t('tools.uuid-generator.quantity') }}</span>
-      <n-input-number v-model:value="count" flex-1 :min="1" :max="50" :placeholder="t('tools.uuid-generator.quantityPlaceholder')" />
+  <div flex flex-col gap-3>
+    <div>{{ t('tools.uuid-generator.version') }}</div>
+    <div flex flex-wrap gap-2>
+      <c-button v-for="v in versions" :key="v" :aria-pressed="version === v" :type="version === v ? 'primary' : 'default'" @click="version = v">
+        {{ v }}
+      </c-button>
     </div>
-
-    <div v-if="version === 'v3' || version === 'v5'">
-      <div>
-        <c-buttons-select
-          v-model:value="v35Args.namespace"
-          :options="{
-            DNS: '6ba7b810-9dad-11d1-80b4-00c04fd430c8',
-            URL: '6ba7b811-9dad-11d1-80b4-00c04fd430c8',
-            OID: '6ba7b812-9dad-11d1-80b4-00c04fd430c8',
-            X500: '6ba7b814-9dad-11d1-80b4-00c04fd430c8',
-          }"
-          :label="t('tools.uuid-generator.namespace')"
-          label-width="100px"
-          mb-2
-        />
+    <GenerationCount v-if="batch" v-model:value="quantity" :max="50" :label="t('tools.uuid-generator.quantity')" />
+    <template v-else-if="version !== 'NIL'">
+      <div flex flex-wrap gap-2>
+        <c-button
+          v-for="(id, preset) in namespaces" :key="preset"
+          :aria-pressed="namespace.trim().toLowerCase() === id" :type="namespace.trim().toLowerCase() === id ? 'primary' : 'default'"
+          @click="namespace = id"
+        >
+          {{ preset }}
+        </c-button>
       </div>
-      <div flex-1>
-        <c-input-text
-          v-model:value="v35Args.namespace"
-          :placeholder="t('tools.uuid-generator.namespacePlaceholder')"
-          label-width="100px"
-          label-position="left"
-          label=" "
-          :validation-rules="validUuidRules"
-          mb-2
-        />
-      </div>
-
-      <c-input-text
-        v-model:value="v35Args.name"
-        :placeholder="t('tools.uuid-generator.namePlaceholder')"
-        :label="t('tools.uuid-generator.name')"
-        label-width="100px"
-        label-position="left"
-        mb-2
-      />
+      <c-input-text v-model:value="namespace" :label="t('tools.uuid-generator.namespace')" :placeholder="namespaces.DNS" raw-text />
+      <c-input-text v-model:value="name" :label="t('tools.uuid-generator.name')" :placeholder="t('tools.uuid-generator.namePlaceholder')" raw-text />
+    </template>
+    <div v-if="error" role="status">
+      {{ error }}
     </div>
-
     <c-input-text
-      style="text-align: center; font-family: monospace"
-      :value="uuids"
-      multiline
-      :placeholder="t('tools.uuid-generator.uuidsPlaceholder')"
-      autosize
-      rows="1"
-      readonly
-      raw-text
-      monospace
-      my-3
-      class="uuid-display"
+      :key="batch && count > 8 ? 'list' : 'single'" :value="uuids" raw-text readonly multiline monospace
+      placeholder="" :label="t('tools.uuid-generator.output')" :rows="batch && count > 8 ? 8 : 1" :autosize="!batch || count <= 8"
     />
-
     <div flex justify-center gap-3>
-      <c-button autofocus @click="copy(undefined, { notificationMessage: t('tools.uuid-generator.copied') })">
+      <c-button :disabled="!uuids" :aria-disabled="!uuids" @click="copy()">
         {{ t('common.copy') }}
       </c-button>
-      <c-button @click="refreshUUIDs">
+      <c-button v-if="batch" :disabled="!uuids" :aria-disabled="!uuids" @click="refresh">
         {{ t('common.refresh') }}
       </c-button>
     </div>
   </div>
 </template>
-
-<style scoped lang="less">
-::v-deep(.uuid-display) {
-  textarea {
-    text-align: center;
-  }
-}
-</style>

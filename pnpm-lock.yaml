@@ -92,6 +92,9 @@ importers:
       emojilib:
         specifier: ^3.0.10
         version: 3.0.10
+      entities:
+        specifier: ^4.5.0
+        version: 4.5.0
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
@@ -107,9 +110,6 @@ importers:
       highlight.js:
         specifier: ^11.7.0
         version: 11.7.0
-      iarna-toml-esm:
-        specifier: ^3.0.5
-        version: 3.0.5
       ibantools:
         specifier: ^4.3.3
         version: 4.3.3
@@ -176,6 +176,9 @@ importers:
       randexp:
         specifier: ^0.5.3
         version: 0.5.3
+      smol-toml:
+        specifier: ^1.9.1
+        version: 1.9.1
       sql-formatter:
         specifier: ^13.0.0
         version: 13.0.0
@@ -215,9 +218,6 @@ importers:
       xml-formatter:
         specifier: ^3.3.2
         version: 3.3.2
-      xml-js:
-        specifier: ^1.6.11
-        version: 1.6.11
       yaml:
         specifier: ^2.2.1
         version: 2.2.1
@@ -3126,9 +3126,6 @@ packages:
   email-normalizer@1.0.0:
     resolution: {integrity: sha512-wZYuuMtL4kUOmg/TPtCrf9hAZjbFq+FcjWA85Z5nr2lGllRnWJPxCJw3gy4Cx+adMoyVw4VJfGGvt/OHgIW+qg==}
 
-  emitter-component@1.1.1:
-    resolution: {integrity: sha512-G+mpdiAySMuB7kesVRLuyvYRqDmshB7ReKEVuyBPkzQlmiDiLrt7hHHIy4Aff552bgknVN7B2/d3lzhGO5dvpQ==}
-
   emoji-regex@8.0.0:
     resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
 
@@ -3729,9 +3726,6 @@ packages:
   hygen@6.2.11:
     resolution: {integrity: sha512-t6/zLI2XozP5gvV74nnl8LZSbwpVNFUkUs/O9DwuOdiiBbws5k4AQNVwKZ9FGzcKjdJ5EBBYkVzlcUHkLyY0FQ==}
     hasBin: true
-
-  iarna-toml-esm@3.0.5:
-    resolution: {integrity: sha512-CgeDbPohnFG827UoRaCqKxJ8idiIDZDWlcHf5hUReQnZ8jHnNnhN4QJFiY12fKvr0LvuDuKAimqQfrmQnacbtw==}
 
   ibantools@4.3.3:
     resolution: {integrity: sha512-RUTlGuFj3cU/Qfu5YIrsIZjW34/VDgKOz5fDr64Mc4NWP9b2i48vQ39r5xCl1yyFQeyEG/lASstIQHAUX18rRA==}
@@ -5076,6 +5070,10 @@ packages:
   smob@1.5.0:
     resolution: {integrity: sha512-g6T+p7QO8npa+/hNx9ohv1E5pVCmWrVCUzUXJyLdMmftX6ER0oiWY/w9knEonLpnOp6b6FenKnMfR8gqwWdwig==}
 
+  smol-toml@1.9.1:
+    resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
+    engines: {node: '>= 18'}
+
   snake-case@2.1.0:
     resolution: {integrity: sha512-FMR5YoPFwOLuh4rRz92dywJjyKYZNLpMn1R5ujVpIYkbA9p01fq8RMg0FkO4M+Yobt4MjHeLTJVm5xFFBHSV2Q==}
 
@@ -5141,9 +5139,6 @@ packages:
 
   stream-combiner@0.0.4:
     resolution: {integrity: sha512-rT00SPnTVyRsaSz5zgSPma/aHSOic5U1prhYdRy5HS2kTZviFpmDgzilbtsJsxiroqACmayynDN/9VzIbX5DOw==}
-
-  stream@0.0.2:
-    resolution: {integrity: sha512-gCq3NDI2P35B2n6t76YJuOp7d6cN/C7Rt0577l91wllh0sY9ZBuw9KaSGqH/b0hzn3CWWJbpbW0W0WvQ1H/Q7g==}
 
   string-width@4.2.3:
     resolution: {integrity: sha512-wKyQRQpjJ0sIp62ErSZdGsjMJWsap5oRNihHhu6G7JVO/9jIB6UyevL+tXuOqrng8j/cxKTWyWUwvSTriiZz/g==}
@@ -5910,10 +5905,6 @@ packages:
   xml-formatter@3.3.2:
     resolution: {integrity: sha512-ld34F1b7+2UQGNkfsAV4MN3/b7cdUstyMj3XJhzKFasOPtMToVCkqmrNcmrRuSlPxgH1K9tXPkqr75gAT3ix2g==}
     engines: {node: '>= 14'}
-
-  xml-js@1.6.11:
-    resolution: {integrity: sha512-7rVi2KMfwfWFl+GpPg6m80IVMWXLRjO+PxTq7V2CDhoGak0wzYzFgUY2m4XJ47OGdXd8eLE8EmwfAmdjw7lC1g==}
-    hasBin: true
 
   xml-name-validator@4.0.0:
     resolution: {integrity: sha512-ICP2e+jsHvAj2E2lIHxa5tjXRlKDJo4IdvPvCXbXQGdzSfmSpNVyIKMvoZHjDY9DP0zV17iI85o90vRFXNccRw==}
@@ -9312,8 +9303,6 @@ snapshots:
     dependencies:
       typescript: 5.5.4
 
-  emitter-component@1.1.1: {}
-
   emoji-regex@8.0.0: {}
 
   emojilib@3.0.10: {}
@@ -10093,10 +10082,6 @@ snapshots:
       yargs-parser: 21.1.1
     transitivePeerDependencies:
       - supports-color
-
-  iarna-toml-esm@3.0.5:
-    dependencies:
-      stream: 0.0.2
 
   ibantools@4.3.3: {}
 
@@ -11510,6 +11495,8 @@ snapshots:
 
   smob@1.5.0: {}
 
+  smol-toml@1.9.1: {}
+
   snake-case@2.1.0:
     dependencies:
       no-case: 2.3.2
@@ -11573,10 +11560,6 @@ snapshots:
   stream-combiner@0.0.4:
     dependencies:
       duplexer: 0.1.2
-
-  stream@0.0.2:
-    dependencies:
-      emitter-component: 1.1.1
 
   string-width@4.2.3:
     dependencies:
@@ -12489,10 +12472,6 @@ snapshots:
   xml-formatter@3.3.2:
     dependencies:
       xml-parser-xo: 4.0.5
-
-  xml-js@1.6.11:
-    dependencies:
-      sax: 1.2.4
 
   xml-name-validator@4.0.0: {}
 

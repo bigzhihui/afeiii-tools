@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import MarkdownIt from 'markdown-it';
 import { parse as parseYaml } from 'yaml';
 
 const TOOLS_DIR = 'src/tools';
@@ -14,7 +15,7 @@ function escapeHtml(value) {
 }
 
 // Mirrors ToolGuide.vue so crawlers that skip JavaScript read the same text.
-function renderGuide(guide, titles) {
+function renderGuide(guide, titles, examples) {
   if (!guide?.intro) {
     return '';
   }
@@ -33,6 +34,11 @@ function renderGuide(guide, titles) {
     '<section>',
     `<h2>${escapeHtml(titles.about ?? '')}</h2><p>${escapeHtml(guide.intro)}</p>`,
     guide.usage ? `<h2>${escapeHtml(titles.usage ?? '')}</h2><p>${escapeHtml(guide.usage)}</p>` : '',
+    examples ? [
+      `<h2>${escapeHtml(titles.example)}</h2>`,
+      ...examples.map(sample => `<pre style="white-space:pre-wrap;overflow-wrap:anywhere"><code>${escapeHtml(sample)}</code></pre>`),
+      `<p>${escapeHtml(guide.result)}</p>`,
+    ].join('') : '',
     faq.length ? `<h2>${escapeHtml(titles.faq ?? '')}</h2><dl>${faq.join('')}</dl>` : '',
     '</section>',
   ].join('');
@@ -62,7 +68,7 @@ function collectRoutes() {
       const entryLocale = locale?.tools?.[path.replace(/^\//, '')];
 
       if (!entryLocale?.title || !entryLocale?.description) {
-        return null;
+        throw new Error(`Missing Chinese title or description for ${path}`);
       }
 
       return {
@@ -75,26 +81,57 @@ function collectRoutes() {
     .filter(Boolean)
     .sort((a, b) => a.path.localeCompare(b.path, 'en'));
 
+  const examples = JSON.parse(readFileSync('src/tool-examples.json', 'utf8'));
+  const related = JSON.parse(readFileSync('src/related-tools.json', 'utf8'));
+  const byKey = new Map(tools.map(tool => [tool.path.slice(1), tool]));
+  for (const tool of tools) {
+    const keys = related[tool.path.slice(1)];
+    if (!keys?.length || new Set(keys).size !== keys.length
+      || keys.some(key => !byKey.has(key) || byKey.get(key) === tool)) {
+      throw new Error(`Missing or invalid related tools for ${tool.path}`);
+    }
+    tool.examples = examples[tool.path.slice(1)];
+    if (tool.examples && !tool.guide?.result) {
+      throw new Error(`Missing example result for ${tool.path}`);
+    }
+    tool.related = keys.map(key => byKey.get(key));
+  }
+
+  const support = locale.supportPage;
   const pages = [
-    { path: '/', title: brand, description: locale?.home?.subtitle ?? locale?.subtitle ?? '', isHome: true },
-    { path: '/about', title: locale?.footer?.about ?? '关于本站', description: brand },
-    { path: '/support', title: locale?.supportPage?.title ?? '支持本站', description: brand },
+    { path: '/', title: brand, description: locale.home.description, isHome: true },
+    {
+      path: '/about',
+      title: locale.home.nav.about,
+      description: locale.about.description,
+      body: new MarkdownIt().render(locale.about.content),
+    },
+    {
+      path: '/support',
+      title: support.title,
+      description: support.description,
+      body: [
+        `<h1>${escapeHtml(support.mainTitle)}</h1>`,
+        `<p>${escapeHtml(support.description)}</p>`,
+        `<h2>${escapeHtml(support.alipayTitle)}</h2>`,
+        `<p>${escapeHtml(support.alipaySubtitle)}</p>`,
+        `<img src="/alipay-sponsor.jpg" alt="${escapeHtml(support.alipayTitle)}" width="256">`,
+        `<p>${escapeHtml(support.alipayScan)}</p>`,
+      ].join(''),
+    },
     ...tools,
   ];
 
-  return { brand, tools, pages, guideTitles: locale?.toolGuide ?? {} };
+  return { brand, tools, pages, locale };
 }
 
-/**
- * Bakes a crawlable copy of every route into the build.
- *
- * The app is client rendered, so the shipped index.html carries no headings,
- * no descriptions and — critically — no links at all. Crawlers that do not run
- * JavaScript therefore see 89 identical empty pages and have no path from one
- * route to another. Each route gets its own HTML file with a real title,
- * description, heading and a full link list. Vue replaces that markup when it
- * mounts, so visitors still get the interactive app.
- */
+function renderLinks(label, tools) {
+  const links = tools.map(t => `<li><a href="${t.path}">${escapeHtml(t.title)}</a></li>`);
+  return `<nav aria-label="${escapeHtml(label)}"><h2>${escapeHtml(label)}</h2><ul>${links.join('')}</ul></nav>`;
+}
+
+// Keep the complete directory on the homepage and the same contextual links
+// as the interactive tool view on each detail page.
 export function prerender({ siteUrl = 'https://tools.afeiii.com' } = {}) {
   const origin = siteUrl.replace(/\/$/, '');
 
@@ -109,43 +146,33 @@ export function prerender({ siteUrl = 'https://tools.afeiii.com' } = {}) {
       );
 
       if (!indexAsset) {
-        this.warn('index.html not found in bundle; prerendering skipped');
-        return;
+        this.error('index.html not found in bundle');
       }
 
       const template = String(indexAsset.source);
-      const { brand, tools, pages, guideTitles } = collectRoutes();
-
-      const navLinks = tools
-        .map(t => `<li><a href="${t.path}">${escapeHtml(t.title)}</a></li>`)
-        .join('');
-
+      const { brand, tools, pages, locale } = collectRoutes();
+      const footer = [
+        `<a href="/">${escapeHtml(brand)}</a>`,
+        `<a href="/about">${escapeHtml(locale.home.nav.about)}</a>`,
+        `<a href="/support">${escapeHtml(locale.supportPage.title)}</a>`,
+      ].join(' · ');
       let emitted = 0;
-
-      // index.html already carries a full-length site description written for
-      // search results. The home page keeps it; overwriting it with the short
-      // tagline left the most important page with a 12-character description.
-      const templateDescription = (
-        template.match(/<meta\s+name="description"\s+content="([\s\S]*?)"/) ?? []
-      )[1];
 
       for (const page of pages) {
         const fullTitle = page.isHome
-          ? `${brand} - ${page.description}`
+          ? `${brand} - ${locale.home.subtitle}`
           : `${page.title} - ${brand}`;
         const canonical = `${origin}${page.path}`;
-        const metaDescription = page.isHome && templateDescription
-          ? templateDescription
-          : escapeHtml(page.description);
-
-        const body = [
-          '<main>',
-          `<h1>${escapeHtml(page.isHome ? brand : page.title)}</h1>`,
-          `<p>${escapeHtml(page.description)}</p>`,
-          renderGuide(page.guide, guideTitles),
-          `<nav aria-label="${escapeHtml(brand)}"><ul>${navLinks}</ul></nav>`,
-          '</main>',
+        const metaDescription = escapeHtml(page.description);
+        const content = page.body ?? [
+          `<h1>${escapeHtml(page.title)}</h1>`,
+          `<p>${metaDescription}</p>`,
+          renderGuide(page.guide, locale.toolGuide, page.examples),
+          page.isHome
+            ? renderLinks(locale.home.categories.allTools, tools)
+            : renderLinks(locale.home.relatedTools, page.related),
         ].join('');
+        const body = `<main>${content}</main><footer>${footer}</footer>`;
 
         // Every tag in the template that carries the site's title or
         // description, since social cards and some crawlers read one set and

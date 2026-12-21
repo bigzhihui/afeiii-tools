@@ -1,3 +1,27 @@
+## Compare changes before committing
+
+The first status column describes the index and the second describes the working tree. `MM README.md` means you edited the file again after staging it.
+
+```shell
+git status --short
+git diff -- README.md
+git diff --cached -- README.md
+```
+
+Stage just this path, then review the entire index before committing.
+
+```shell
+git add -- README.md
+git diff --cached
+git commit -m "Update README"
+```
+
+In a repository with an existing commit, unstage the file while keeping its edits on disk.
+
+```shell
+git restore --staged -- README.md
+```
+
 ## Configuration
 
 Set the global config
@@ -23,13 +47,13 @@ git clone [url]
 
 ## Commit
 
-Commit all tracked changes
+Include staged changes and all tracked edits and deletions. Untracked files are not added.
 
 ```shell
 git commit -am "[commit message]"
 ```
 
-Add new modifications to the last commit
+Fold the staged changes into the last commit, keeping its message. This rewrites history, so first check the commit is private.
 
 ```shell
 git commit --amend --no-edit
@@ -37,7 +61,7 @@ git commit --amend --no-edit
 
 ## I’ve made a mistake
 
-Change last commit message
+Check that the index is clean before editing the last message, or staged changes will be included too.
 
 ```shell
 git commit --amend
@@ -55,10 +79,12 @@ Undo the `N` most recent commit and keep changes
 git reset HEAD~N
 ```
 
-Undo most recent commit and get rid of changes
+### Operations that overwrite local work
+
+Both hard resets below overwrite staged and tracked working changes. Back up anything you need first. The first also moves the current branch back one commit.
 
 ```shell
-git reset HEAD~1 --hard
+git reset --hard HEAD~1
 ```
 
 Reset branch to remote state

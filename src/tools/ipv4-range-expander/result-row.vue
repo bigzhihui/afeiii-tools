@@ -19,7 +19,7 @@ const rowTestId = computed(() => props.testId || _.kebabCase(label.value));
       {{ label }}
     </td>
     <td :data-test-id="`${rowTestId}.old`">
-      <SpanCopyable :value="oldValue" class="monospace" />
+      <SpanCopyable v-if="oldValue" :value="oldValue" class="monospace" />
     </td>
     <td :data-test-id="`${rowTestId}.new`">
       <SpanCopyable :value="newValue" />
