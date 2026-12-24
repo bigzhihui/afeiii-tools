@@ -76,6 +76,8 @@ function collectRoutes() {
         title: entryLocale.title,
         description: entryLocale.description,
         guide: entryLocale.guide,
+        sensitiveNotice: entryLocale.sensitiveNotice,
+        storageNotice: entryLocale.storageNotice,
       };
     })
     .filter(Boolean)
@@ -105,6 +107,12 @@ function collectRoutes() {
       title: locale.home.nav.about,
       description: locale.about.description,
       body: new MarkdownIt().render(locale.about.content),
+    },
+    {
+      path: '/privacy',
+      title: locale.footer.privacyPolicy,
+      description: locale.privacyPage.description,
+      body: new MarkdownIt().render(locale.privacyPage.content),
     },
     {
       path: '/support',
@@ -154,6 +162,7 @@ export function prerender({ siteUrl = 'https://tools.afeiii.com' } = {}) {
       const footer = [
         `<a href="/">${escapeHtml(brand)}</a>`,
         `<a href="/about">${escapeHtml(locale.home.nav.about)}</a>`,
+        `<a href="/privacy">${escapeHtml(locale.footer.privacyPolicy)}</a>`,
         `<a href="/support">${escapeHtml(locale.supportPage.title)}</a>`,
       ].join(' · ');
       let emitted = 0;
@@ -167,6 +176,8 @@ export function prerender({ siteUrl = 'https://tools.afeiii.com' } = {}) {
         const content = page.body ?? [
           `<h1>${escapeHtml(page.title)}</h1>`,
           `<p>${metaDescription}</p>`,
+          page.storageNotice ? `<p data-storage-notice>${escapeHtml(page.storageNotice)}</p>` : '',
+          page.sensitiveNotice ? `<p data-sensitive-notice>${escapeHtml(page.sensitiveNotice)}</p>` : '',
           renderGuide(page.guide, locale.toolGuide, page.examples),
           page.isHome
             ? renderLinks(locale.home.categories.allTools, tools)

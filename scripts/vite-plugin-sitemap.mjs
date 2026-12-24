@@ -5,6 +5,7 @@ const TOOLS_DIR = 'src/tools';
 const STATIC_ROUTES = [
   { path: '/', priority: '1.0', changefreq: 'weekly' },
   { path: '/about', priority: '0.5', changefreq: 'monthly' },
+  { path: '/privacy', priority: '0.5', changefreq: 'monthly' },
   { path: '/support', priority: '0.5', changefreq: 'monthly' },
 ];
 

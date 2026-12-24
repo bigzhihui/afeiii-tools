@@ -67,8 +67,8 @@ footer:
   privacyModalTitle: Privacy Policy & Security
   localCompute: Client-Side Execution
   localComputeDesc: Thirteen Months Toolbox (tools.afeiii.com) highly values your data privacy. Except for a few features requiring public APIs, all cryptographic calculations, conversions, and formatting execute purely client-side within your browser.
-  zeroUpload: Zero Data Collection
-  zeroUploadDesc: We never collect, store, or upload any sensitive information, code, credentials, or text you enter. Your data strictly stays on your local device.
+  zeroUpload: Inputs and external services
+  zeroUploadDesc: Avoid pasting real credentials. External services such as PDF translation handle the data you submit to them.
   openSource: Open Source & Auditable
   openSourceDesc: Built on open-source technologies with code open for audit. You can verify network activity in DevTools at any time.
   understood: Understood
@@ -77,6 +77,34 @@ footer:
   officialEmail: Feedback Email
   githubRepo: GitHub Repository (Source Code)
   close: Close
+privacyPage:
+  summary: Data summary
+  analytics: Cloudflare Web Analytics measures page visits and performance without analytics cookies.
+  description: Learn about local processing, external services, browser storage, feedback, analytics and advertising choices.
+  content: |
+    # Privacy Policy
+
+    Updated 23 December 2026 for tools.afeiii.com.
+
+    ## Tool inputs
+
+    JSON formatting and timestamp conversion run in your browser. Use sample data instead of real credentials or business records. Copying a result writes it to your clipboard.
+
+    Some tools query public APIs. PDF translation links to external services. If you submit a document there, the provider receives the file. Check its privacy notice first.
+
+    ## Browser storage and visits
+
+    JSON and YAML formatters and the HTML editor save your original input in this browser. IPv4 conversion and range expansion retain addresses, and the MAC address generator retains the prefix. Reloading or reopening may restore these values. On shared devices, clear the fields and remove site data for tools.afeiii.com in browser settings. This also removes favorites and preferences.
+
+    Hosting services process IP addresses, request paths and browser information. Cloudflare Web Analytics measures visits and performance without analytics cookies.
+
+    ## Feedback and optional statistics
+
+    Feedback includes the tool identifier, your message and optional email. Omit sensitive inputs. Usage statistics are off by default. You can switch them off in the feedback panel. They record action stages without tool inputs. See [retention and deletion details in Chinese](https://afeiii.com/privacy/).
+
+    ## Advertising
+
+    This site does not currently use Google AdSense. Optional usage statistics do not grant advertising consent. Read about [ads, cookies and choices in Chinese](https://afeiii.com/privacy/#advertising).
 supportPage:
   title: Support Us
   mainTitle: Support Thirteen Months Toolbox
@@ -381,6 +409,7 @@ tools:
     data: Data
     pdf: "PDF"
   password-strength-analyser:
+    sensitiveNotice: "Try an invented string, never a current or previous password."
     title: "Password strength analyser"
     description: "Compare invented samples by length, character set and theoretical score. See why repeated letters, familiar words and non-ASCII input need care."
     label: "Test string"
@@ -425,6 +454,7 @@ tools:
       q3: "Can I recover laps after resetting or reloading?"
       a3: "Reset stops timing and clears the list. Reloading also discards this session. Copy captures the current total, and clicking an individual table value copies that reading."
   token-generator:
+    sensitiveNotice: "Keep active tokens out of feedback and chats. Clear the result before sharing your screen."
     title: "Token generator"
     description: "Generate a random string of 1 to 512 characters using letters, numbers and optional symbols for sample IDs and form tests."
     uppercase: "Uppercase A–Z"
@@ -631,6 +661,7 @@ tools:
       q3: "Can I send these CMYK values to a printer?"
       a3: "Use them as a starting point. The press, paper and color profile affect the printed result. Check the proof with your print service before production."
   bcrypt:
+    sensitiveNotice: "Use test passwords and hashes only. Keep account data out of this form."
     title: "Bcrypt"
     description: "Generate a salted bcrypt hash from sample text and check a match. See UTF-8 byte counts and distinguish malformed hashes from mismatches."
     notice: "Runs in your browser. Use invented examples only. Keep real credentials out of this page."
@@ -835,6 +866,7 @@ tools:
       q3: "Why do different titles produce the same slug?"
       a3: "Lowercasing, collapsing punctuation and removing Chinese characters can all create duplicates. Check existing paths before publishing and add a year or version if necessary."
   encryption:
+    sensitiveNotice: "Use dummy text and a temporary passphrase, never private content or production keys."
     title: "Encrypt / decrypt text"
     description: "Test CryptoJS passphrase encryption and decryption with sample text. Check AES compatibility and whether Unicode and line breaks survive a round trip."
     note: "For legacy compatibility tests. Use invented text and a disposable passphrase only."
@@ -881,6 +913,7 @@ tools:
       q3: "Why did I get the same number again?"
       a3: "Independent draws can repeat, especially in a small range. Set both limits to 65535 to choose just that value. Copy remains available and refresh is disabled."
   yaml-prettify:
+    storageNotice: "This browser retains the original input across visits. On shared devices, clear the fields and remove site data."
     title: "YAML formatter"
     description: "Expand inline YAML, adjust indentation and sort mapping keys while keeping comments, anchors and long integers. Format multiple documents in one pass."
     sortKeys: "Sort keys"
@@ -950,6 +983,7 @@ tools:
       q3: "Can I convert 0, 4.5 or 4000?"
       a3: "The fields accept whole numbers from 1 through 3999. Fractions are rejected and the extended notation with an overline for thousands is outside this range."
   hmac-generator:
+    sensitiveNotice: "Use test keys and sample messages. Never paste a production signing key."
     title: "HMAC generator"
     description: "Calculate an HMAC from a UTF-8 message and a test key. Compare SHA-256 and other algorithms in hex, Base64, Base64url or binary."
     plainText: "Message (UTF-8)"
@@ -1330,6 +1364,7 @@ tools:
       q3: "Why did an entity stay unchanged?"
       a3: "Check the spelling, case and final semicolon. The decoder only replaces complete references it recognizes. The result field displays tags as plain text."
   json-prettify:
+    storageNotice: "This browser retains the original input across visits. On shared devices, clear the fields and remove site data."
     title: JSON prettify and format
     description: "Format JSON with adjustable indentation and optional key sorting. Inspect nested orders, array order and long integer IDs without uploading the response."
     sortKeys: "Sort keys"
@@ -1478,6 +1513,7 @@ tools:
       a3: "Use a dark foreground on a light background and keep the blank border. Avoid stretching or cropping the image. Check a proof on the final paper stock."
       result: "Each image is 1024 × 1024 pixels. The first scan ends in table=7 and the next ends in table=8. You can compare the text without opening the example address."
   wifi-qrcode-generator:
+    sensitiveNotice: "The QR code contains network credentials. Test with a fictional network and keep real codes private."
     title: "WiFi QR Code generator"
     description: "Create a Wi-Fi QR code from a network name, password and authentication type. Download a PNG for a guest, hidden, open or WPA2-EAP network."
     encryptionMethod: "Network authentication"
@@ -1584,6 +1620,7 @@ tools:
       q3: "What does the command do here?"
       a3: "The tool only generates text. It never reads or modifies files. Check your intended permissions and replace ./example.txt with the correct path before using the example."
   rsa-key-pair-generator:
+    sensitiveNotice: "Generate test keys only. Keep private keys out of production, chats and tickets."
     title: "RSA key pair generator"
     description: "Generate a 2048-, 3072- or 4096-bit RSA test pair on demand in your browser. Inspect and copy separate public and private keys in PEM format."
     bits: "Key size in bits"
@@ -1608,6 +1645,7 @@ tools:
       q3: "How does hiding differ from clearing?"
       a3: "A hidden key can be revealed again. Clear removes both results from the page. Previously copied text may remain on the clipboard."
   html-wysiwyg-editor:
+    storageNotice: "This browser retains the original input across visits. On shared devices, clear the fields and remove site data."
     title: "HTML WYSIWYG editor"
     description: "Format headings, paragraphs, lists and code visually. Inspect the resulting HTML fragment and copy it into a source editor."
     input: "Rich text editor"
@@ -1659,6 +1697,7 @@ tools:
       q3: "Can I paste several configurations at once?"
       a3: "Split the input at document separators. Convert one mapping at a time, name any top-level list and quote numeric keys."
   mac-address-generator:
+    storageNotice: "This browser retains the address prefix across visits. On shared devices, clear the fields and remove site data."
     title: "MAC address generator"
     description: "Create a batch of MAC addresses with a fixed prefix. Switch case and separators before copying them into a test fixture."
     quantity: "Number of addresses (1–100)"
@@ -1703,6 +1742,7 @@ tools:
       q3: "Is null the same as a missing field?"
       a3: "A field set to null is still present. Losing the key is a removal. Empty strings, zero and false also have distinct types."
   jwt-parser:
+    sensitiveNotice: "Use a redacted test token. Decoding does not verify signatures. Never paste a live JWT."
     title: "JWT decoder and timestamp viewer"
     description: "Inspect the header and payload of a three-part JWT. Read iat, nbf and exp as UTC times using an unsigned demo. This tool does not verify signatures."
     jwtToDecode: "JWT to decode"
@@ -2219,6 +2259,7 @@ tools:
       q3: "When would I use v1, v4 or NIL?"
       a3: "Choose v1 to match a time-based ID format and v4 for random test records. NIL is always all zeros and can stand in for an unassigned ID in a test."
   ipv4-address-converter:
+    storageNotice: "This browser retains the IP address across visits. On shared devices, clear the fields and remove site data."
     title: "IPv4 address converter"
     description: "Convert a dotted IPv4 address to an unsigned integer, 32 binary digits, eight hexadecimal digits and two forms of an IPv4-mapped IPv6 address."
     inputLabel: "IPv4 address"
@@ -2280,6 +2321,7 @@ tools:
       q3: "Does this translate text or show pronunciation?"
       a3: "It spells letters individually. It keeps other characters such as Chinese text as entered. For a romanized name, enter the Latin spelling you want to read out."
   basic-auth-generator:
+    sensitiveNotice: "Use dummy credentials. The header can reveal the username and password. Do not share it."
     title: "Basic auth generator"
     description: "Build an HTTP Authorization header from test credentials using UTF-8 and Base64. Check for username separators and control characters before copying."
     username: "Username"
@@ -2328,6 +2370,7 @@ tools:
       q3: "Can I decode &amp; or backslash escapes here?"
       a3: "This field reads numeric references and preserves other text. Use the related HTML entities tool to decode named entities."
   ipv4-range-expander:
+    storageNotice: "This browser retains the address range across visits. On shared devices, clear the fields and remove site data."
     title: "IPv4 range expander"
     description: "Find the smallest single CIDR block covering two IPv4 endpoints. Compare the original range, expanded boundaries and number of extra addresses."
     startAddress: "Start address"

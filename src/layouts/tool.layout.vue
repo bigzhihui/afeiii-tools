@@ -7,7 +7,7 @@ import FavoriteButton from '@/components/FavoriteButton.vue';
 import type { Tool } from '@/tools/tools.types';
 
 const route = useRoute();
-const { t } = useI18n();
+const { t, te } = useI18n();
 
 const i18nKey = computed<string>(() => (route.matched.at(-1)?.path ?? route.path).slice(1));
 const toolTitle = computed<string>(() => t(`tools.${i18nKey.value}.title`, String(route.meta.name)));
@@ -40,6 +40,12 @@ const related = computed(() => recommendations[i18nKey.value] ?? []);
     </div>
 
     <div class="tool-content">
+      <p v-if="te(`tools.${i18nKey}.sensitiveNotice`)" data-sensitive-notice class="mb-4 text-sm">
+        {{ t(`tools.${i18nKey}.sensitiveNotice`) }}
+      </p>
+      <p v-if="te(`tools.${i18nKey}.storageNotice`)" data-storage-notice class="mb-4 text-sm">
+        {{ t(`tools.${i18nKey}.storageNotice`) }}
+      </p>
       <slot />
     </div>
 

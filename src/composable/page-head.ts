@@ -28,6 +28,10 @@ export function usePageHead() {
       title = `${t('home.nav.about')} - ${brand}`;
       description = t('about.description');
     }
+    else if (path === '/privacy') {
+      title = `${t('footer.privacyPolicy')} - ${brand}`;
+      description = t('privacyPage.description');
+    }
     else if (path === '/support') {
       title = `${t('supportPage.title')} - ${brand}`;
       description = t('supportPage.description');

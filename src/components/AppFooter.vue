@@ -21,8 +21,12 @@ const showContactModal = ref(false);
 
       <!-- 第二行：合规与导航链接 -->
       <div class="links">
-        <button class="footer-link" @click="showPrivacyModal = true">
+        <RouterLink to="/privacy" class="footer-link">
           {{ $t('footer.privacyPolicy') }}
+        </RouterLink>
+        <span class="footer-divider" aria-hidden="true">|</span>
+        <button class="footer-link" @click="showPrivacyModal = true">
+          {{ $t('privacyPage.summary') }}
         </button>
         <span class="footer-divider" aria-hidden="true">|</span>
         <RouterLink to="/about" class="footer-link">
@@ -43,7 +47,10 @@ const showContactModal = ref(false);
     <NModal v-model:show="showPrivacyModal" preset="card" :title="$t('footer.privacyModalTitle')" style="max-width: 560px;" class="privacy-modal">
       <div class="modal-content">
         <p class="item-desc">
-          本站使用 Cloudflare Web Analytics 了解页面访问和加载性能，不上传工具输入内容；不使用统计 Cookie。<a href="https://afeiii.com/privacy/" target="_blank" rel="noopener noreferrer">访问统计说明</a>
+          {{ $t('privacyPage.analytics') }}
+          <RouterLink to="/privacy" @click="showPrivacyModal = false">
+            {{ $t('footer.privacyPolicy') }}
+          </RouterLink>
         </p>
         <div class="modal-item">
           <div class="item-title">

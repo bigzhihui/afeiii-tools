@@ -21,7 +21,7 @@ const toolsRedirectRoutes = tools
   );
 
 // A precached HTML file can be served directly, bypassing Pages' extension redirect.
-const htmlRedirects = ['/', '/about', '/support', ...toolsRoutes.map(tool => tool.path)].map(path => ({
+const htmlRedirects = ['/', '/about', '/privacy', '/support', ...toolsRoutes.map(tool => tool.path)].map(path => ({
   path: path === '/' ? '/index.html' : `${path}.html`,
   redirect: path,
 }));
@@ -38,6 +38,11 @@ const router = createRouter({
       path: '/about',
       name: 'about',
       component: () => import('./pages/About.vue'),
+    },
+    {
+      path: '/privacy',
+      name: 'privacy',
+      component: () => import('./pages/Privacy.vue'),
     },
     {
       path: '/support',
