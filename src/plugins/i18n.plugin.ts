@@ -6,7 +6,14 @@ import { createI18n } from 'vue-i18n';
 // 默认首选简体中文 (zh)，若用户未手动设定则始终为中文
 function getInitialLocale() {
   if (typeof window !== 'undefined') {
-    const saved = localStorage.getItem('locale');
+    let saved: string | null;
+    try {
+      saved = localStorage.getItem('locale');
+    }
+    catch {
+      // Site data can be blocked even when window is available.
+      return 'zh';
+    }
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
