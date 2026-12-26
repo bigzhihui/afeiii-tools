@@ -27,6 +27,38 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ headless: true, ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) });
 const results = [];
+
+async function checkQuickSwitch(page) {
+  const first = base + '/json-prettify?from=menu#tool';
+  const second = base + '/json-to-csv';
+  const chunk = '**/assets/json-viewer-*.js';
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route(chunk, async (route) => {
+    await pending;
+    await route.continue();
+  }, { times: 1 });
+
+  try {
+    // Click while the first tool is still loading, with the homepage behind it.
+    const requested = page.waitForRequest(chunk);
+    await page.goto(first, { waitUntil: 'commit' });
+    await requested;
+    await page.locator('a[href="/json-to-csv"]:visible').first().click();
+    await page.waitForURL(second);
+    await page.locator('.tool-content [data-test-id="input"]').waitFor();
+  }
+  finally { release(); }
+
+  await page.goBack();
+  await page.waitForURL(url => url.href !== second);
+  assert.equal(page.url(), first, 'Back should restore the first tool, including its query and hash');
+  await page.locator('.tool-content textarea').first().waitFor();
+  await page.goForward();
+  await page.waitForURL(second);
+  await page.locator('.tool-content [data-test-id="input"]').waitFor();
+}
+
 try {
   for (const width of [1440, 375]) {
     const context = await browser.newContext({ viewport: { width, height: 1000 }, locale: 'zh-CN', serviceWorkers: 'block' });
@@ -58,6 +90,9 @@ try {
           assert.deepEqual(JSON.parse(content), { a: 1, z: 2 });
         }
         assert.equal(await page.locator('a[href="/c-lib"]').count(), 0);
+        if (route === '/') {
+          await checkQuickSwitch(page);
+        }
         if (route === '/json-prettify') {
           const example = await page.locator('.tool-guide code').innerText();
           await page.locator('textarea').fill(example);

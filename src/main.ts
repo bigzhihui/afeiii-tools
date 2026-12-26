@@ -27,5 +27,13 @@ app.use(naive);
 app.use(plausible);
 app.use(shadow);
 
-app.mount('#app');
 router.afterEach(() => usageEvent('entry'));
+
+// Keep the prerendered links until the initial route is committed. An earlier
+// RouterLink click would replace the deep link instead of adding a history entry.
+router.isReady().then(
+  () => app.mount('#app'),
+  () => {
+    // Vue Router reports the load error. Keep the static links usable.
+  },
+);
