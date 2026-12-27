@@ -100,7 +100,7 @@ privacyPage:
 
     ## Feedback and optional statistics
 
-    Feedback includes the tool identifier, your message and optional email. Omit sensitive inputs. Usage statistics are off by default. You can switch them off in the feedback panel. They record action stages without tool inputs. See [retention and deletion details in Chinese]({portalPrivacy}).
+    Feedback includes the tool identifier, your message and optional email. Omit sensitive inputs. Usage statistics are off by default. You can switch them off in the feedback panel. They count page visits, guide clicks, copy actions and whether an edited JSON document could be formatted. No input is sent. See [retention and deletion details in Chinese]({portalPrivacy}).
 
     ## Advertising
 

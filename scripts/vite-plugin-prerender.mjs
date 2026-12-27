@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import MarkdownIt from 'markdown-it';
 import { parse as parseYaml } from 'yaml';
+import { fingerprints, pagesRevision } from './version-assets.mjs';
 
 const TOOLS_DIR = 'src/tools';
 const LOCALE_FILE = 'locales/zh.yml';
@@ -159,7 +160,14 @@ export function prerender({ siteUrl = 'https://tools.afeiii.com' } = {}) {
         this.error('index.html not found in bundle');
       }
 
-      const template = String(indexAsset.source);
+      // Run before Workbox generates its precache, including the per-route HTML revisions.
+      const { files, rewrite } = fingerprints('public');
+      for (const file of files) {
+        this.emitFile({ type: 'asset', ...file });
+      }
+      const revision = pagesRevision();
+      const template = rewrite(String(indexAsset.source)).replace('</head>',
+        revision ? `<meta name="afeiii-revision" content="${revision}"></head>` : '</head>');
       const links = JSON.parse(readFileSync('src/afeiii-links.json', 'utf8'));
       const { brand, tools, pages, locale } = collectRoutes(links);
       const external = (href, label) =>

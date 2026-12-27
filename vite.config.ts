@@ -62,7 +62,11 @@ export default defineConfig({
       registerType: 'autoUpdate',
       strategies: 'generateSW',
       // Use the precached per-route HTML. Let Pages handle redirects and missing URLs.
-      workbox: { navigateFallback: null },
+      workbox: {
+        navigateFallback: null,
+        // Keep offline feedback bound to the same allowlist as the widget.
+        globPatterns: ['**/*.{js,wasm,css,html}', 'engagement/catalog-*.json'],
+      },
       manifest: {
         name: '十三月工具箱',
         description: '程序员实用在线工具百宝箱',

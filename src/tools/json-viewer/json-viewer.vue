@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useStorage } from '@vueuse/core';
 import { formatJson } from './json.models';
+import { usageEvent } from '@/afeiii-usage';
 import { withDefaultOnError } from '@/utils/defaults';
 import { useValidation } from '@/composable/validation';
 import TextareaCopyable from '@/components/TextareaCopyable.vue';
@@ -13,6 +14,14 @@ const rawJson = useStorage('json-prettify:raw-json', '{"hello": "world", "foo": 
 const indentSize = useStorage('json-prettify:indent-size', 3);
 const sortKeys = useStorage('json-prettify:sort-keys', true);
 const cleanJson = computed(() => withDefaultOnError(() => formatJson({ rawJson, indentSize, sortKeys }), ''));
+
+// The textarea's native change event commits an edit, unlike a reactive
+// watcher which would count the demo, restored values and every keystroke.
+function countFormatting() {
+  if (rawJson.value.trim()) {
+    usageEvent(cleanJson.value ? 'format_ok' : 'format_error', 'json-prettify');
+  }
+}
 
 const rawJsonValidation = useValidation<string>({
   source: rawJson,
@@ -60,6 +69,7 @@ const rawJsonValidation = useValidation<string>({
       autocapitalize="off"
       spellcheck="false"
       monospace
+      @change="countFormatting"
     />
   </n-form-item>
   <n-form-item :label="t('tools.json-prettify.prettifiedJson')">
