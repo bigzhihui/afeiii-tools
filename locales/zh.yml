@@ -100,11 +100,11 @@ privacyPage:
 
     ## 反馈和可选统计
 
-    发送反馈会提交问题描述、工具标识和选填的邮箱，请勿附上敏感输入。匿名操作统计默认关闭，可在反馈面板中关闭；开启后记录操作阶段，不包含输入内容。保存期限和删除方式见[主站隐私说明](https://afeiii.com/privacy/)。
+    发送反馈会提交问题描述、工具标识和选填的邮箱，请勿附上敏感输入。匿名操作统计默认关闭，可在反馈面板中关闭；开启后记录操作阶段，不包含输入内容。保存期限和删除方式见[主站隐私说明]({portalPrivacy})。
 
     ## 广告选择
 
-    本站目前未接入 Google AdSense。匿名操作统计的选择不会授权广告。请参阅[广告、Cookie 与选择权](https://afeiii.com/privacy/#advertising)。
+    本站目前未接入 Google AdSense。匿名操作统计的选择不会授权广告。请参阅[广告、Cookie 与选择权]({advertising})。
 supportPage:
   title: 支持本站
   mainTitle: 支持十三月工具箱

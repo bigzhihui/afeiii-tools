@@ -44,7 +44,7 @@ function renderGuide(guide, titles, examples) {
   ].join('');
 }
 
-function collectRoutes() {
+function collectRoutes(links) {
   const locale = parseYaml(readFileSync(LOCALE_FILE, 'utf8'));
   const brand = locale?.brand?.name ?? '';
   const tools = readdirSync(TOOLS_DIR, { withFileTypes: true })
@@ -112,7 +112,9 @@ function collectRoutes() {
       path: '/privacy',
       title: locale.footer.privacyPolicy,
       description: locale.privacyPage.description,
-      body: new MarkdownIt().render(locale.privacyPage.content),
+      body: new MarkdownIt().render(locale.privacyPage.content
+        .replaceAll('{advertising}', links.advertising)
+        .replaceAll('{portalPrivacy}', links.portalPrivacy)),
     },
     {
       path: '/support',
@@ -158,11 +160,15 @@ export function prerender({ siteUrl = 'https://tools.afeiii.com' } = {}) {
       }
 
       const template = String(indexAsset.source);
-      const { brand, tools, pages, locale } = collectRoutes();
+      const links = JSON.parse(readFileSync('src/afeiii-links.json', 'utf8'));
+      const { brand, tools, pages, locale } = collectRoutes(links);
+      const external = (href, label) =>
+        `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
+      const navigation = Object.values(links.navigation).map(site => external(site.href, site.name)).join(' · ');
       const footer = [
-        `<a href="/">${escapeHtml(brand)}</a>`,
+        `<nav aria-label="十三月工具导航">${navigation}</nav>`,
         `<a href="/about">${escapeHtml(locale.home.nav.about)}</a>`,
-        `<a href="/privacy">${escapeHtml(locale.footer.privacyPolicy)}</a>`,
+        `<a href="${escapeHtml(links.privacy)}">${escapeHtml(locale.footer.privacyPolicy)}</a>`,
         `<a href="/support">${escapeHtml(locale.supportPage.title)}</a>`,
       ].join(' · ');
       let emitted = 0;
@@ -179,6 +185,8 @@ export function prerender({ siteUrl = 'https://tools.afeiii.com' } = {}) {
           page.storageNotice ? `<p data-storage-notice>${escapeHtml(page.storageNotice)}</p>` : '',
           page.sensitiveNotice ? `<p data-sensitive-notice>${escapeHtml(page.sensitiveNotice)}</p>` : '',
           renderGuide(page.guide, locale.toolGuide, page.examples),
+          ...links.guides.filter(guide => guide.path === page.path)
+            .map(guide => `<p>${external(guide.href, guide.label)}</p>`),
           page.isHome
             ? renderLinks(locale.home.categories.allTools, tools)
             : renderLinks(locale.home.relatedTools, page.related),

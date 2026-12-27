@@ -1,0 +1,56 @@
+{
+  "navigation": {
+    "portal": {
+      "name": "十三月主站",
+      "en": "Thirteen Month",
+      "href": "https://afeiii.com/",
+      "home": "https://afeiii.com/"
+    },
+    "tools": {
+      "name": "开发工具箱",
+      "en": "Developer tools",
+      "href": "https://tools.afeiii.com/",
+      "home": "https://tools.afeiii.com/"
+    },
+    "pdf": {
+      "name": "PDF 工具",
+      "en": "PDF tools",
+      "href": "https://pdf.afeiii.com/zh/",
+      "home": "https://pdf.afeiii.com/"
+    },
+    "resume": {
+      "name": "在线简历",
+      "en": "Resume builder",
+      "href": "https://resume.afeiii.com/",
+      "home": "https://resume.afeiii.com/"
+    },
+    "check": {
+      "name": "网站检测",
+      "en": "Website checks",
+      "href": "https://check.afeiii.com/",
+      "home": "https://check.afeiii.com/"
+    },
+    "convert": {
+      "name": "格式转换",
+      "en": "File converter",
+      "href": "https://convert.afeiii.com/",
+      "home": "https://convert.afeiii.com/"
+    }
+  },
+  "privacy": "/privacy",
+  "supportEmail": "support@afeiii.com",
+  "portalPrivacy": "https://afeiii.com/privacy/",
+  "advertising": "https://afeiii.com/privacy/#advertising",
+  "guides": [
+    {
+      "path": "/json-prettify",
+      "href": "https://afeiii.com/guides/json-formatting/",
+      "label": "JSON 格式错误怎么查？"
+    },
+    {
+      "path": "/json-to-csv",
+      "href": "https://afeiii.com/guides/excel-csv-encoding/",
+      "label": "生成 CSV 后，Excel 为什么显示乱码？"
+    }
+  ]
+}

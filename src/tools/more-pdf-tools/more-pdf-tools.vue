@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import links from '@/afeiii-links.json';
 import PdfPracticeDownload from '@/components/PdfPracticeDownload.vue';
 
 const { t, locale } = useI18n();
-const site = computed(() => locale.value.startsWith('zh') ? 'https://pdf.afeiii.com/zh/' : 'https://pdf.afeiii.com/');
+const site = computed(() => locale.value.startsWith('zh') ? links.navigation.pdf.href : links.navigation.pdf.home);
 const tools = ['ocr-pdf', 'compress-pdf', 'edit-pdf', 'pdf-to-word'];
 </script>
 

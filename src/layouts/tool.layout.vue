@@ -2,17 +2,21 @@
 import { useRoute } from 'vue-router';
 
 import BaseLayout from './base.layout.vue';
+import links from '@/afeiii-links.json';
 import relatedTools from '@/related-tools.json';
 import FavoriteButton from '@/components/FavoriteButton.vue';
 import type { Tool } from '@/tools/tools.types';
 
 const route = useRoute();
-const { t, te } = useI18n();
+const { t, te, locale } = useI18n();
 
 const i18nKey = computed<string>(() => (route.matched.at(-1)?.path ?? route.path).slice(1));
 const toolTitle = computed<string>(() => t(`tools.${i18nKey.value}.title`, String(route.meta.name)));
 const toolDescription = computed<string>(() => t(`tools.${i18nKey.value}.description`, String(route.meta.description)));
 
+const guides = computed(() => locale.value.startsWith('zh')
+  ? links.guides.filter(guide => guide.path === `/${i18nKey.value}`)
+  : []);
 const recommendations: Record<string, string[]> = relatedTools;
 const related = computed(() => recommendations[i18nKey.value] ?? []);
 </script>
@@ -50,6 +54,15 @@ const related = computed(() => recommendations[i18nKey.value] ?? []);
     </div>
 
     <ToolGuide :tool-key="i18nKey" />
+
+    <nav v-if="guides.length" class="related-tools" aria-label="使用指南">
+      <h2>使用指南</h2>
+      <ul>
+        <li v-for="guide in guides" :key="guide.href">
+          <a :href="guide.href" target="_blank" rel="noopener noreferrer">{{ guide.label }}</a>
+        </li>
+      </ul>
+    </nav>
 
     <nav v-if="related.length" class="related-tools" :aria-label="t('home.relatedTools')">
       <h2>{{ t('home.relatedTools') }}</h2>

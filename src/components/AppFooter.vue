@@ -3,25 +3,31 @@ import { ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { IconBrandGithub, IconExternalLink, IconMail, IconShieldCheck } from '@tabler/icons-vue';
 import { NButton, NIcon, NModal } from 'naive-ui';
+import links from '@/afeiii-links.json';
 
+const { locale } = useI18n();
+const zh = computed(() => locale.value.startsWith('zh'));
 const showPrivacyModal = ref(false);
 const showContactModal = ref(false);
 </script>
 
 <template>
   <footer class="app-footer">
-    <nav aria-label="十三月工具导航" class="matrix-navigation">
-      <a href="https://afeiii.com/" target="_blank" rel="noopener noreferrer">十三月主站</a><a href="https://tools.afeiii.com/" target="_blank" rel="noopener noreferrer">开发工具</a><a href="https://pdf.afeiii.com/" target="_blank" rel="noopener noreferrer">PDF 工具</a><a href="https://resume.afeiii.com/" target="_blank" rel="noopener noreferrer">在线简历</a><a href="https://check.afeiii.com/" target="_blank" rel="noopener noreferrer">网站检测</a><a href="https://convert.afeiii.com/" target="_blank" rel="noopener noreferrer">格式转换</a>
+    <nav :aria-label="zh ? '十三月工具导航' : 'Thirteen Month tools'" class="matrix-navigation">
+      <a
+        v-for="(item, id) in links.navigation" :key="id" :href="zh ? item.href : item.home"
+        target="_blank" rel="noopener noreferrer"
+      >{{ zh ? item.name : item.en }}</a>
     </nav>
     <div class="footer-inner">
       <!-- 第一行：版权信息 -->
       <div class="copyright">
-        © 2025 <a href="https://tools.afeiii.com" target="_blank" rel="noopener noreferrer" class="site-link">tools.afeiii.com</a> All Rights Reserved.
+        © 2025 <a :href="links.navigation.tools.home" target="_blank" rel="noopener noreferrer" class="site-link">tools.afeiii.com</a> All Rights Reserved.
       </div>
 
       <!-- 第二行：合规与导航链接 -->
       <div class="links">
-        <RouterLink to="/privacy" class="footer-link">
+        <RouterLink :to="links.privacy" class="footer-link">
           {{ $t('footer.privacyPolicy') }}
         </RouterLink>
         <span class="footer-divider" aria-hidden="true">|</span>
@@ -48,7 +54,7 @@ const showContactModal = ref(false);
       <div class="modal-content">
         <p class="item-desc">
           {{ $t('privacyPage.analytics') }}
-          <RouterLink to="/privacy" @click="showPrivacyModal = false">
+          <RouterLink :to="links.privacy" @click="showPrivacyModal = false">
             {{ $t('footer.privacyPolicy') }}
           </RouterLink>
         </p>
@@ -104,7 +110,7 @@ const showContactModal = ref(false);
             <div class="contact-label">
               {{ $t('footer.officialEmail') }}
             </div>
-            <a href="mailto:support@afeiii.com" class="contact-value">support@afeiii.com</a>
+            <a :href="`mailto:${links.supportEmail}`" class="contact-value">{{ links.supportEmail }}</a>
           </div>
         </div>
 
@@ -140,6 +146,7 @@ const showContactModal = ref(false);
   margin-top: 48px;
   padding: 24px 16px 28px;
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
   border-top: 1px solid rgba(128, 128, 128, 0.12);

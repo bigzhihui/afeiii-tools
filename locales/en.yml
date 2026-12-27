@@ -100,11 +100,11 @@ privacyPage:
 
     ## Feedback and optional statistics
 
-    Feedback includes the tool identifier, your message and optional email. Omit sensitive inputs. Usage statistics are off by default. You can switch them off in the feedback panel. They record action stages without tool inputs. See [retention and deletion details in Chinese](https://afeiii.com/privacy/).
+    Feedback includes the tool identifier, your message and optional email. Omit sensitive inputs. Usage statistics are off by default. You can switch them off in the feedback panel. They record action stages without tool inputs. See [retention and deletion details in Chinese]({portalPrivacy}).
 
     ## Advertising
 
-    This site does not currently use Google AdSense. Optional usage statistics do not grant advertising consent. Read about [ads, cookies and choices in Chinese](https://afeiii.com/privacy/#advertising).
+    This site does not currently use Google AdSense. Optional usage statistics do not grant advertising consent. Read about [ads, cookies and choices in Chinese]({advertising}).
 supportPage:
   title: Support Us
   mainTitle: Support Thirteen Months Toolbox

@@ -29,8 +29,15 @@ test('privacy is reachable with and without JavaScript', () => {
     assert.ok(file.source.includes('href="/privacy"'), file.fileName);
   const page = output['privacy.html'].source;
   for (const term of ['<h1>', 'PDF 翻译', 'https://afeiii.com/privacy/#advertising', 'Cloudflare']) assert.ok(page.includes(term), term);
-  assert.ok(read('locales/en.yml').includes('https://afeiii.com/privacy/#advertising'));
+  assert.ok(read('locales/en.yml').includes(']({advertising})'));
+  assert.ok(page.includes('href="https://afeiii.com/privacy/"'));
+  assert.ok(!page.includes('{advertising}'));
   assert.ok(read('src/router.ts').includes("path: '/privacy'"));
   assert.ok(read('src/composable/page-head.ts').includes("path === '/privacy'"));
-  assert.ok(read('src/components/AppFooter.vue').includes('to="/privacy"'));
+  const links = JSON.parse(read('src/afeiii-links.json'));
+  assert.equal(links.privacy, '/privacy');
+  assert.match(read('src/components/AppFooter.vue'), /<RouterLink :to="links\.privacy"/);
+  assert.ok(output['json-prettify.html'].source.includes('href="https://afeiii.com/guides/json-formatting/"'));
+  assert.ok(output['json-to-csv.html'].source.includes('href="https://afeiii.com/guides/excel-csv-encoding/"'));
+  assert.ok(!output['yaml-prettify.html'].source.includes('href="https://afeiii.com/guides/json-formatting/"'));
 });
