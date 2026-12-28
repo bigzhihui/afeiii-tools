@@ -79,12 +79,12 @@ footer:
   close: Close
 privacyPage:
   summary: Data summary
-  analytics: Cloudflare Web Analytics measures page visits and performance without analytics cookies.
+  analytics: Cloudflare Web Analytics measures page visits and performance only after you opt in, without analytics cookies.
   description: Learn about local processing, external services, browser storage, feedback, analytics and advertising choices.
   content: |
     # Privacy Policy
 
-    Updated 23 December 2026 for tools.afeiii.com.
+    Updated 27 December 2026 for tools.afeiii.com.
 
     ## Tool inputs
 
@@ -96,11 +96,11 @@ privacyPage:
 
     JSON and YAML formatters and the HTML editor save your original input in this browser. IPv4 conversion and range expansion retain addresses, and the MAC address generator retains the prefix. Reloading or reopening may restore these values. On shared devices, clear the fields and remove site data for tools.afeiii.com in browser settings. This also removes favorites and preferences.
 
-    Hosting services process IP addresses, request paths and browser information. Cloudflare Web Analytics measures visits and performance without analytics cookies.
+    Hosting services process IP addresses, request paths and browser information. Only after you opt in does this site load Cloudflare Web Analytics to measure visits and performance without analytics cookies.
 
     ## Feedback and optional statistics
 
-    Feedback includes the tool identifier, your message and optional email. Omit sensitive inputs. Usage statistics are off by default. You can switch them off in the feedback panel. They count page visits, guide clicks, copy actions and whether an edited JSON document could be formatted. No input is sent. See [retention and deletion details in Chinese]({portalPrivacy}).
+    Feedback includes the tool identifier, your message and optional email. Omit sensitive inputs. One switch in the feedback panel controls both usage statistics and page analytics. Both are off by default and stay off under DNT or GPC. You can opt out at any time. They count page visits, guide clicks, copy actions and whether an edited JSON document could be formatted. No input is sent. See [retention and deletion details in Chinese]({portalPrivacy}).
 
     ## Advertising
 

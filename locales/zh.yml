@@ -79,12 +79,12 @@ footer:
   close: 关闭
 privacyPage:
   summary: 数据处理概要
-  analytics: Cloudflare Web Analytics 用于了解访问和加载性能，不使用统计 Cookie。
+  analytics: 同意本站统计后才加载 Cloudflare Web Analytics，了解访问和加载性能，不使用统计 Cookie。
   description: 了解开发工具箱的本地计算、外部服务、浏览器存储、反馈、统计和广告选择。
   content: |
     # 隐私政策
 
-    更新于 2026-12-23，适用于 tools.afeiii.com。
+    更新于 2026-12-27，适用于 tools.afeiii.com。
 
     ## 输入内容在哪里处理
 
@@ -96,11 +96,11 @@ privacyPage:
 
     JSON 和 YAML 格式化、HTML 可视化编辑器会把输入原文保存在此浏览器中。IPv4 转换及范围展开会保存地址，MAC 地址生成器会保存前缀。刷新或重新打开页面时可能恢复这些内容。共用设备上请先清空输入，再从浏览器设置中清除 tools.afeiii.com 的站点数据，这也会清除收藏和偏好。
 
-    网络服务会处理 IP 地址、请求路径和浏览器信息。Cloudflare Web Analytics 用于访问与加载性能统计，不使用统计 Cookie。
+    网络服务会处理 IP 地址、请求路径和浏览器信息。只有在反馈面板同意本站统计后才加载 Cloudflare Web Analytics，了解页面访问和加载性能，不使用统计 Cookie。
 
     ## 反馈和可选统计
 
-    发送反馈会提交问题描述、工具标识和选填的邮箱，请勿附上敏感输入。匿名操作统计默认关闭，可在反馈面板中关闭；开启后记录页面进入、指南跳转、复制操作和 JSON 格式化结果。只区分格式是否有效，不包含输入内容。保存期限和删除方式见[主站隐私说明]({portalPrivacy})。
+    发送反馈会提交问题描述、工具标识和选填的邮箱，请勿附上敏感输入。匿名操作统计和访问统计共用同一个开关，默认关闭。可随时撤回。浏览器启用 DNT 或 GPC 时两种统计均关闭。开启后记录页面进入、指南跳转、复制操作和 JSON 格式化结果。只区分格式是否有效，不包含输入内容。保存期限和删除方式见[主站隐私说明]({portalPrivacy})。
 
     ## 广告选择
 
