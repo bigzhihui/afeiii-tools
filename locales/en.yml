@@ -84,7 +84,7 @@ privacyPage:
   content: |
     # Privacy Policy
 
-    Updated 27 December 2026 for tools.afeiii.com.
+    Updated 28 December 2026 for tools.afeiii.com.
 
     ## Tool inputs
 
@@ -100,7 +100,7 @@ privacyPage:
 
     ## Feedback and optional statistics
 
-    Feedback includes the tool identifier, your message and optional email. Omit sensitive inputs. One switch in the feedback panel controls both usage statistics and page analytics. Both are off by default and stay off under DNT or GPC. You can opt out at any time. They count page visits, guide clicks, copy actions and whether an edited JSON document could be formatted. No input is sent. See [retention and deletion details in Chinese]({portalPrivacy}).
+    Feedback includes the tool identifier, your message and optional email. Omit sensitive inputs. Use the same switch in “Privacy settings” or “Report an issue” to manage both usage statistics and page analytics. Both are off by default and stay off under DNT or GPC. You can opt out at any time. They count page visits, guide clicks, copy actions and whether an edited JSON document could be formatted. No input is sent. See [retention and deletion details in Chinese]({portalPrivacy}).
 
     ## Advertising
 

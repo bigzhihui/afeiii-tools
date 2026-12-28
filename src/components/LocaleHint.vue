@@ -74,7 +74,8 @@ function dismiss() {
 .locale-hint {
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  // Keep both language actions above the fixed feedback and privacy controls.
+  bottom: calc(64px + max(16px, env(safe-area-inset-bottom)));
   z-index: 1000;
   display: flex;
   flex-wrap: wrap;
