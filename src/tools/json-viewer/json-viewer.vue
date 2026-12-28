@@ -2,8 +2,6 @@
 import { useStorage } from '@vueuse/core';
 import { formatJson } from './json.models';
 import { usageEvent } from '@/afeiii-usage';
-import { withDefaultOnError } from '@/utils/defaults';
-import { useValidation } from '@/composable/validation';
 import TextareaCopyable from '@/components/TextareaCopyable.vue';
 
 const { t } = useI18n();
@@ -13,25 +11,29 @@ const inputElement = ref<HTMLElement>();
 const rawJson = useStorage('json-prettify:raw-json', '{"hello": "world", "foo": "bar"}');
 const indentSize = useStorage('json-prettify:indent-size', 3);
 const sortKeys = useStorage('json-prettify:sort-keys', true);
-const cleanJson = computed(() => withDefaultOnError(() => formatJson({ rawJson, indentSize, sortKeys }), ''));
+const result = computed(() => {
+  if (!rawJson.value.trim()) {
+    return { text: '', error: '' };
+  }
+  try {
+    return { text: formatJson({ rawJson, indentSize, sortKeys }), error: '' };
+  }
+  catch (error) {
+    // JSON5 messages can quote the input. Display only the parser location.
+    if (error instanceof SyntaxError && 'lineNumber' in error && 'columnNumber' in error) {
+      return { text: '', error: t('tools.json-prettify.syntaxLocation', { line: error.lineNumber, column: error.columnNumber }) };
+    }
+    return { text: '', error: t('tools.json-prettify.invalidJson') };
+  }
+});
 
 // The textarea's native change event commits an edit, unlike a reactive
 // watcher which would count the demo, restored values and every keystroke.
 function countFormatting() {
   if (rawJson.value.trim()) {
-    usageEvent(cleanJson.value ? 'format_ok' : 'format_error', 'json-prettify');
+    usageEvent(result.value.text ? 'format_ok' : 'format_error', 'json-prettify');
   }
 }
-
-const rawJsonValidation = useValidation<string>({
-  source: rawJson,
-  rules: computed(() => [
-    {
-      validator: (v: string) => v === '' || cleanJson.value !== '',
-      message: t('tools.json-prettify.invalidJson'),
-    },
-  ]),
-});
 </script>
 
 <template>
@@ -55,8 +57,8 @@ const rawJsonValidation = useValidation<string>({
 
   <n-form-item
     :label="t('tools.json-prettify.rawJson')"
-    :feedback="rawJsonValidation.message"
-    :validation-status="rawJsonValidation.status"
+    :feedback="result.error"
+    :validation-status="result.error ? 'error' : undefined"
   >
     <c-input-text
       ref="inputElement"
@@ -73,7 +75,7 @@ const rawJsonValidation = useValidation<string>({
     />
   </n-form-item>
   <n-form-item :label="t('tools.json-prettify.prettifiedJson')">
-    <TextareaCopyable :value="cleanJson" language="json" :follow-height-of="inputElement" />
+    <TextareaCopyable :value="result.text" language="json" :follow-height-of="inputElement" />
   </n-form-item>
 </template>
 

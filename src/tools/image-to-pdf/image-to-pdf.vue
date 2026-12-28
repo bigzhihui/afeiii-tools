@@ -2,11 +2,13 @@
 import { ArrowDown, ArrowUp, Trash } from '@vicons/tabler';
 import { detectFormat, imagesToPdf } from './image-to-pdf.service';
 import type { EmbeddableImage, PageSize } from './image-to-pdf.service';
+import links from '@/afeiii-links.json';
 import PdfExample from '@/components/PdfExample.vue';
 import { formatBytes } from '@/utils/convert';
 import { downloadPdf } from '@/utils/pdf';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const pdfSite = computed(() => locale.value.startsWith('zh') ? links.navigation.pdf.href : links.navigation.pdf.home);
 
 interface Entry {
   id: number
@@ -180,6 +182,11 @@ async function convert() {
       <PdfExample v-if="entries.length === 0" kind="images" @sample="addFiles" />
       <p class="privacy">
         {{ t('tools.image-to-pdf.privacy') }}
+      </p>
+      <p class="mb-0 mt-2 text-center text-sm">
+        <a :href="`${pdfSite}image-to-pdf`" target="_blank" rel="noopener noreferrer">
+          {{ t('tools.image-to-pdf.qualityLink') }} ↗
+        </a>
       </p>
     </c-card>
 

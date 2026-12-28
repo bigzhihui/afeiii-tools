@@ -192,6 +192,17 @@ export function prerender({ siteUrl = 'https://tools.afeiii.com' } = {}) {
           `<p>${metaDescription}</p>`,
           page.storageNotice ? `<p data-storage-notice>${escapeHtml(page.storageNotice)}</p>` : '',
           page.sensitiveNotice ? `<p data-sensitive-notice>${escapeHtml(page.sensitiveNotice)}</p>` : '',
+          page.path === '/more-pdf-tools' ? [
+            `<p>${escapeHtml(locale.tools['more-pdf-tools'].about)}</p>`,
+            '<ul>',
+            ...Object.entries(locale.tools['more-pdf-tools'].tasks).map(([slug, task]) =>
+              `<li>${external(links.navigation.pdf.href + slug, task.title)} — ${escapeHtml(task.hint)}</li>`),
+            '</ul>',
+            `<p>${escapeHtml(locale.tools['more-pdf-tools'].privacy)}</p>`,
+          ].join('') : '',
+          page.path === '/image-to-pdf'
+            ? `<p>${external(links.navigation.pdf.href + 'image-to-pdf', locale.tools['image-to-pdf'].qualityLink)}</p>`
+            : '',
           renderGuide(page.guide, locale.toolGuide, page.examples),
           ...links.guides.filter(guide => guide.path === page.path)
             .map(guide => `<p>${external(guide.href, guide.label)}</p>`),

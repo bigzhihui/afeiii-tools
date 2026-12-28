@@ -253,6 +253,7 @@ tools:
     title: "Image to PDF"
     description: "Combine JPG, PNG and other images into a PDF in your chosen order. Match the page to each image or fit portrait and landscape pages to A4."
     uploadHint: "Drop images here or click to choose. You can select several at once."
+    qualityLink: "Need HEIC support or image quality settings? Open the image converter in PDF Tools"
     privacy: "Images are processed in your browser and never uploaded to a server."
     count: "{n} image | {n} images"
     clear: "Clear all"
@@ -272,9 +273,9 @@ tools:
     unreadable: "This image could not be read"
     failed: "Something went wrong. Check the images and try again."
     guide:
-      intro: "A portrait notice and a wide table can share one PDF while keeping different page orientations. For printing, both pages can use the same A4 paper size."
+      intro: "Each image gets its own page. Match the image size for screen reading, or choose A4 for printing. A portrait notice stays upright and a wide table gets a landscape page."
       usage: "Load the sample images. The blue portrait page comes before the green landscape page. Select A4 and narrow margins, download the PDF, then move the landscape image up and compare."
-      result: "The initial order gives portrait.pdf with a portrait page followed by a landscape page. Reversing the order gives landscape.pdf. Both images are centered without stretching."
+      result: "Open portrait.pdf. The first page is blue and upright, and the second is green and wide. Move the green image up and export again. The file is now landscape.pdf, with the wide page first."
       q1: "How does matching the image differ from A4?"
       a1: "The image setting uses 0.75 PDF points per pixel. The 480 × 640 sample therefore makes a 360 × 480 point page. A4 scales content to fit the paper."
       q2: "How does the tool handle camera orientation?"
@@ -283,6 +284,8 @@ tools:
       a3: "Other decodable formats are redrawn as a still PNG. Animation is lost. If a HEIC photo cannot be opened, export it as a JPG or PNG first."
       q4: "Why does one broken image block the download?"
       a4: "Each image represents one page. Remove or replace the flagged entry and check the final count and order before saving."
+      q5: "Why is there extra space above and below my photo with narrow margins?"
+      a5: "An upright A4 sheet measures 210 × 297 mm. A 10 mm margin leaves 190 × 277 mm. At 190 mm wide the 480 × 640 sample is about 253 mm tall, leaving about 22 mm above and below it. Crop the image to the printable proportions first to fill the available area."
     incomplete: "Remove or replace unreadable images before exporting to avoid missing pages."
   pdf-to-image:
     title: "PDF to image"
@@ -363,7 +366,7 @@ tools:
   more-pdf-tools:
     title: "More PDF tools"
     description: "Open OCR, compression, annotation or Word conversion in Thirteen Months PDF Tools. Try a one-page scan and check whether its reference number is searchable."
-    about: "Try selecting one line of text. If you cannot, start with OCR. If you can and need to rewrite paragraphs, try Word conversion. Each shortcut opens Thirteen Months PDF Tools in a new tab."
+    about: "To rewrite a scanned document, recognize the text first, check names and numbers, then convert to Word. To leave comments without changing the layout, annotate the PDF directly."
     tasks:
       ocr-pdf:
         title: "Recognize text (OCR)"
@@ -386,7 +389,7 @@ tools:
     sampleBusy: "Creating sample…"
     sampleFailed: "Could not create the sample. Reload the page and try again."
     guide:
-      intro: "A reference number can look perfectly clear yet fail a text search. The page may be an image, or its text may be encoded incorrectly. A sample with no text layer gives you a known starting point."
+      intro: "If you can see a reference number but cannot find it with Ctrl+F, compare the one-page scan before and after OCR in the same reader. The appearance may stay the same even when a searchable text layer has been added."
       usage: "Download the sample scan. Open Recognize text, select the downloaded file and choose English. Export a searchable PDF. Open the result in a reader and paste the reference below into its search field."
       result: "The original shows the number as pixels, so a plain text search usually misses it. After OCR, search for MAPLE 4827. If it does not match, try 4827 and inspect the letters and spacing."
       q1: "How do I check OCR when the page looks unchanged?"
@@ -1372,6 +1375,7 @@ tools:
     rawJson: "Raw JSON"
     rawJsonPlaceholder: Paste your raw JSON here...
     prettifiedJson: "Formatted JSON"
+    syntaxLocation: "Parsing stopped near line {line}, column {column}. Check commas, quotes and brackets here and on the previous line."
     invalidJson: "Check the JSON syntax and numeric range. NaN, infinity and overflowing numbers cannot be written as JSON."
     guide:
       intro: "When an order response arrives on one line, it is hard to see which items belong to the order. Indentation puts fields at the same depth in the same column and gives each array entry its own line."
@@ -1383,6 +1387,8 @@ tools:
       a2: "The parser accepts JSON5 comments, single quotes and trailing commas. Standard JSON output drops comments, so keep a copy of the original configuration."
       q3: "Does the page remember my input?"
       a3: "The last input and formatting options are saved in this browser. Replace tokens and personal data before pasting. Clear the input when using a shared computer."
+      q4: "Why does the error point to the next key?"
+      a4: "If one line ends in \"id\": 1 and the next starts with \"name\": \"A\", the parser first notices the missing comma at the second key. Add a comma after 1 and check the formatted output."
   docker-run-to-docker-compose-converter:
     title: "Docker run to Docker Compose converter"
     description: "Convert a docker run command to Compose YAML. Review the image, container name, port mappings and skipped options before downloading the file."

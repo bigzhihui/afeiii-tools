@@ -64,7 +64,7 @@ try {
     const context = await browser.newContext({ viewport: { width, height: 1000 }, locale: 'zh-CN', serviceWorkers: 'block' });
     await context.route('https://**/*', route => route.abort());
     try {
-      for (const route of ['/', '/json-prettify', '/crontab-generator']) {
+      for (const route of ['/', '/json-prettify', '/crontab-generator', '/more-pdf-tools', '/image-to-pdf']) {
         const page = await context.newPage();
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
@@ -83,6 +83,14 @@ try {
         else if (route === '/crontab-generator') {
           assert.equal(nodes.filter(node => !node.ignored && node.role?.value === 'switch').length, 3);
         }
+        else if (route === '/more-pdf-tools' || route === '/image-to-pdf') {
+          const tasks = route === '/more-pdf-tools' ? ['ocr-pdf', 'compress-pdf', 'edit-pdf', 'pdf-to-word'] : ['image-to-pdf'];
+          for (const slug of tasks) {
+            const link = page.locator('.tool-content a[href="https://pdf.afeiii.com/zh/' + slug + '"]');
+            assert.ok(await link.isVisible(), slug);
+            assert.equal(await link.getAttribute('target'), '_blank');
+          }
+        }
         else {
           await page.locator('textarea').fill('{"z":2,"a":1}');
           await page.waitForFunction(() => document.querySelector('[data-test-id="area-content"]')?.textContent?.includes('2'));
@@ -94,6 +102,13 @@ try {
           await checkQuickSwitch(page);
         }
         if (route === '/json-prettify') {
+          const input = page.locator('textarea');
+          await input.fill('{\n  "id": 1\n  "name": "A"\n}');
+          const location = page.getByText('第 3 行第 3 列', { exact: false });
+          await location.waitFor({ timeout: 3000 });
+          await input.fill('{"id": NaN}');
+          await page.getByText(/NaN.*无穷大/).first().waitFor({ timeout: 3000 });
+          assert.equal(await location.count(), 0);
           const example = await page.locator('.tool-guide code').innerText();
           await page.locator('textarea').fill(example);
           await page.waitForFunction(() => document.querySelector('[data-test-id="area-content"]')?.textContent?.includes('9007199254740993'));
